@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc22
+
+- Carta sinottica: le mappe delle corse già scaricate prima della rc21 non sono più tagliate in basso con una fascia grigia. Vengono riscaricate sull'area nuova, fino al Nord Africa.
+
 ## v1.0.0-rc21
 
 ### Carta sinottica (pressione e geopotenziale 500 hPa)

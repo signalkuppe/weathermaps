@@ -90,6 +90,25 @@ class Store:
                 removed.append(run)
         return removed
 
+    def purge_other_areas(self, var: str, area: BBox) -> list[str]:
+        """Fields with their own area (synoptic chart) saved on a different area, after the area was changed: they
+        are removed, so the next round downloads them again on the new one (the grids of a run must not mix, and
+        the old maps would show the new area only in part)."""
+        removed = []
+        for meta_path in self.root.glob(f"*/*/{var}/meta.json"):
+            try:
+                g = json.loads(meta_path.read_text())["grid"]
+                lat_top = g["lat0"] + (g["ny"] - 1) * g["dlat"]
+                lon_right = g["lon0"] + (g["nx"] - 1) * g["dlon"]
+                same = (abs(g["lat0"] - area.lat_min) <= g["dlat"] and abs(lat_top - area.lat_max) <= g["dlat"]
+                        and abs(g["lon0"] - area.lon_min) <= g["dlon"] and abs(lon_right - area.lon_max) <= g["dlon"])
+            except (OSError, ValueError, KeyError, TypeError):
+                same = False
+            if not same:
+                shutil.rmtree(meta_path.parent, ignore_errors=True)
+                removed.append(str(meta_path.parent.relative_to(self.root)))
+        return removed
+
     def purge_other_bboxes(self) -> list[str]:
         removed = []
         for p in self.data_dir.iterdir():

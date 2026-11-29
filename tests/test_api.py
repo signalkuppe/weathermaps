@@ -500,3 +500,21 @@ def test_synoptic_chart_median_on_its_area(tmp_path):
     vals, grid = store.load("mean", "2026110900", "z500", 24)
     assert grid == {"lat0": 15, "lon0": -70, "dlat": 0.25, "dlon": 0.25, "nx": 537, "ny": 229}
     assert np.nanmin(vals) == pytest.approx(555) and np.nanmax(vals) == pytest.approx(555)
+
+
+def test_synoptic_fields_of_an_older_area_are_removed(tmp_path):
+    """After the synoptic area changes, its fields saved on the old area are removed (downloaded again), the others stay."""
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    old = Field(values=np.full((189, 537), 550.0, np.float32), lat0=25, lon0=-70, dlat=0.25, dlon=0.25)
+    new = Field(values=np.full((229, 537), 550.0, np.float32), lat0=15, lon0=-70, dlat=0.25, dlon=0.25)
+    store.save("gfs", "2026112900", "z500", 24, old)
+    store.save("ecmwf", "2026112900", "z500", 24, new)
+    store.save("mean", "2026112900", "z500", 24, new)
+    store.save("gfs", "2026112900", "t2m", 24, Field(values=np.zeros((5, 5), np.float32), lat0=44, lon0=8, dlat=0.1, dlon=0.1))
+    from app import fetcher
+
+    removed = fetcher.purge_other_areas(store)
+    assert removed == ["gfs/2026112900/z500", "mean/2026112900/z500"]
+    assert not store.has("gfs", "2026112900", "z500", 24) and not store.has("mean", "2026112900", "z500", 24)
+    assert store.has("ecmwf", "2026112900", "z500", 24) and store.has("gfs", "2026112900", "t2m", 24)
+    assert fetcher.purge_other_areas(store) == []

@@ -13,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import ensemble, soundings  # noqa: E402
-from app.fetcher import SOURCES, update_model  # noqa: E402
+from app.fetcher import SOURCES, purge_other_areas, update_model  # noqa: E402
 from app.mean import build_mean  # noqa: E402
 from app.store import Store  # noqa: E402
 
@@ -26,6 +26,7 @@ def main(argv: list[str]) -> int:
     models = [m for m in argv if m not in ens and m != "soundings"] or (list(SOURCES) if not argv else [])
     store = Store()
     store.purge_other_bboxes()
+    purge_other_areas(store)  # synoptic chart area changed: its fields are downloaded again
     errors = 0
     for m in models:
         summary = update_model(m, store)

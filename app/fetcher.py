@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import shutil
 import threading
 import time
 from datetime import datetime
@@ -158,6 +159,26 @@ def is_complete(store: Store, model_id: str, rid: str) -> bool:
 def area_of(var, store: Store) -> BBox:
     """Area to download: the field's own (synoptic chart) or the map's."""
     return BBox.parse(var.area) if var.area else store.bbox
+
+
+def purge_other_areas(store: Store) -> list[str]:
+    """Synoptic chart fields saved on an older area (see Store.purge_other_areas), for every field with an area."""
+    removed = []
+    for var in variables.REGISTRY.values():
+        if var.area:
+            gone = store.purge_other_areas(var.id, BBox.parse(var.area))
+            if gone:
+                # the median of those members is on the new area already, but its rows outside the old one are
+                # empty: removed too, it is recomputed when the members are complete again
+                for rid in store.runs("mean"):
+                    d = store.var_dir("mean", rid, var.id)
+                    if d.exists():
+                        shutil.rmtree(d, ignore_errors=True)
+                        gone.append(f"mean/{rid}/{var.id}")
+            removed += gone
+    if removed:
+        log.info("Removed fields of a previous synoptic area: %s", removed)
+    return removed
 
 
 def latest_complete(store: Store, model_id: str) -> str | None:

@@ -8,7 +8,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 
 from . import ensemble, soundings
 from .config import SCHEDULER_INTERVAL_MIN
-from .fetcher import SOURCES, update_model
+from .fetcher import SOURCES, purge_other_areas, update_model
 from .mean import build_mean
 from .store import Store
 
@@ -22,6 +22,7 @@ def start(store: Store) -> BackgroundScheduler:
     removed = store.purge_other_bboxes()
     if removed:
         log.info("Removed data of previous areas: %s", removed)
+    purge_other_areas(store)  # synoptic chart area changed: its fields are downloaded again
     for model_id in SOURCES:
         sched.add_job(
             update_model,
