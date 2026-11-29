@@ -68,9 +68,10 @@ DEFAULT_BBOX = "42,49,4,17"
 
 # Area of the synoptic chart (500 hPa geopotential and pressure): Atlantic and Europe, like the classic charts.
 # Only for fields with `area` (see variables.Variable): it does not depend on BBOX.
-# As wide as a 16:9 screen, so the chart fills it without margins; south down to 25° so it can be centred on Northern
-# Italy (see applyArea in static/app.js) with about 90° of longitude on screen, like the Meteociel charts
-SYNOPTIC_BBOX = "25,72,-70,64"
+# As wide as a 16:9 screen, so the chart fills it without margins; south down to 15° (North Africa and the Sahel) so
+# that, on phones and in the shared image, Northern Italy is not squeezed against the bottom edge
+# (see applyArea in static/app.js)
+SYNOPTIC_BBOX = "15,72,-70,64"
 
 # Steps shared by GFS and ECMWF: 3h up to 144h, then 6h up to 192h.
 STEPS: list[int] = list(range(3, 145, 3)) + list(range(150, 193, 6))

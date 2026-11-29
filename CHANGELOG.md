@@ -3,6 +3,20 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc21
+
+### Carta sinottica (pressione e geopotenziale 500 hPa)
+
+- L'area scende fino al Nord Africa e al Sahel: sul telefono e nelle immagini condivise il Nord Italia non resta più schiacciato in basso.
+- Nella condivisione si può allontanare la mappa e spostarla fino al bordo dei dati: i limiti ora valgono per il riquadro dell'immagine e non per tutto lo schermo.
+- Tornando dalla carta sinottica a un'altra grandezza, la mappa si apre sull'area intera invece che con uno zoom a caso.
+
+### Telefono in orizzontale
+
+- Tenendo premuto ‹ o › le mappe avanzano da sole e si fermano al primo o all'ultimo passo.
+- I tocchi veloci sulle frecce non vanno più persi e l'area da toccare è più grande.
+- Un doppio tocco non seleziona più il testo.
+
 ## v1.0.0-rc20
 
 - Sul telefono la barra in basso della carta sinottica non esce più dallo schermo: la legenda, più lunga delle altre, la allargava oltre il bordo destro.

@@ -4260,6 +4260,12 @@ body.landscape-view .wm-mapbox-controls .mapboxgl-ctrl-group {
 .lv-nav {
   display: none;
 }
+/* phone in landscape: only map and buttons, nothing to select; a double tap selected the date and the labels */
+body.landscape-view {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
 body.landscape-view .lv-nav {
   touch-action: manipulation;
   position: fixed;
@@ -4285,12 +4291,16 @@ body.landscape-view.radar-mode .lv-side {
   gap: 10px;
 }
 .lv-nav button {
+  position: relative;
+  -webkit-touch-callout: none; /* long press (auto advance): no iOS menu */
+  user-select: none;
+  -webkit-user-select: none;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 46px; /* comfortable touch area (the guidelines ask for at least 44px) */
   height: 46px;
-  touch-action: manipulation; /* quick taps: no page zoom on double tap */
+  touch-action: none; /* quick taps and held buttons: no page zoom or scroll from the buttons (see lvHold in app.js) */
   padding: 0;
   border: 1px solid var(--line);
   border-radius: 50%;
@@ -4299,6 +4309,13 @@ body.landscape-view.radar-mode .lv-side {
   box-shadow: var(--shadow);
   cursor: pointer;
   pointer-events: auto;
+}
+/* touch area wider than the round button: quick taps near the edge are not lost (the gap between buttons is covered) */
+.lv-nav button::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
 }
 .lv-nav .lv-time {
   padding: 3px 10px;

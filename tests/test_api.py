@@ -469,7 +469,7 @@ def test_synoptic_chart_own_area_combined_entry(client):
     assert "z500" not in vs and "msl" not in vs  # only the combined entry in the menu
     syn = vs["z500_msl"]
     assert syn["field"] == "z500" and syn["contour_field"] == "msl"
-    assert syn["area"] == {"lat_min": 25, "lat_max": 72, "lon_min": -70, "lon_max": 64}
+    assert syn["area"] == {"lat_min": 15, "lat_max": 72, "lon_min": -70, "lon_max": 64}
     assert syn["models"] == ["aifs", "ecmwf", "gfs", "mean"]
     assert vs["t850"]["area"] is None and "mean" in vs["t850"]["models"]
     z, p = variables.get("z500"), variables.get("msl")
@@ -480,8 +480,8 @@ def test_synoptic_chart_downloaded_on_its_area(tmp_path):
     from app import fetcher
 
     store = Store(data_dir=tmp_path, bbox=BOX)
-    assert fetcher.area_of(variables.get("z500"), store) == BBox.parse("25,72,-70,64")
-    assert fetcher.area_of(variables.get("msl"), store) == BBox.parse("25,72,-70,64")
+    assert fetcher.area_of(variables.get("z500"), store) == BBox.parse("15,72,-70,64")
+    assert fetcher.area_of(variables.get("msl"), store) == BBox.parse("15,72,-70,64")
     assert fetcher.area_of(variables.get("t850"), store) == BOX
 
 
@@ -495,8 +495,8 @@ def test_synoptic_chart_median_on_its_area(tmp_path):
     for model, val in (("gfs", 550.0), ("ecmwf", 560.0)):
         for s in steps_for(var, model):
             store.save(model, "2026110900", "z500", s,
-                       Field(values=np.full((189, 537), val, np.float32), lat0=25, lon0=-70, dlat=0.25, dlon=0.25))
+                       Field(values=np.full((229, 537), val, np.float32), lat0=15, lon0=-70, dlat=0.25, dlon=0.25))
     mean.build_mean(store)
     vals, grid = store.load("mean", "2026110900", "z500", 24)
-    assert grid == {"lat0": 25, "lon0": -70, "dlat": 0.25, "dlon": 0.25, "nx": 537, "ny": 189}
+    assert grid == {"lat0": 15, "lon0": -70, "dlat": 0.25, "dlon": 0.25, "nx": 537, "ny": 229}
     assert np.nanmin(vals) == pytest.approx(555) and np.nanmax(vals) == pytest.approx(555)

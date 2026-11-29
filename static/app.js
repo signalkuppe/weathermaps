@@ -6518,6 +6518,7 @@
     shareDecor.width = Math.round(live.w * dpr);
     shareDecor.height = Math.round(live.h * dpr);
     liveDecor();
+    applyLimits(); // minimum zoom and bounds for the frame, not the screen
   }
   /** Header and legend of the image over the frame (same drawing as the final image, scaled to the frame). */
   function liveDecor() {
@@ -6579,7 +6580,7 @@
     closePlacePop();
     ui.probe.hidden = true;
     shareRestore = { center: map.getCenter(), zoom: map.getZoom() };
-    // minimum zoom and area bounds as on the map: the frame never shows map without data
+    // minimum zoom and bounds follow the frame (see applyLimits, from liveLayout): it never shows map without data
     // lines a bit thicker, as in the image (see isoWeights)
     isoSharing = true;
     isoWeights();
@@ -6628,6 +6629,7 @@
     clearTimeout(live.timer);
     live.pin?.remove();
     live.pin = null;
+    applyLimits(); // minimum zoom and bounds of the screen again
     document.body.classList.remove("share-live", "share-nopoints");
     shareUi.dialog.classList.remove("share-live");
     isoSharing = false;
@@ -10498,13 +10500,58 @@
   let areaBox = null, // area the map can move in right now
     areaKey = null,
     startView = null, // initial view (Lombardy)
-    localView = null; // normal map view left when switching to the synoptic chart, to find it again when coming back
+    leftSynoptic = false; // set by applyArea: coming back from the 500 hPa chart
   // The minimum zoom is the one at which the view lies entirely inside the area covered by the data:
   // you can never see map without data. Recomputed if the window changes size.
+  // While sharing the rule applies to the frame, not to the whole screen: the frame is smaller than the map, so it
+  // can zoom out until the frame (not the screen) is filled by the area. Without this the 500 hPa chart, which opens
+  // already at its minimum zoom, could not be zoomed out at all in the share dialog.
   function updateMinZoom() {
     map.setMinZoom(0);
-    map.setMinZoom(map.getBoundsZoom(areaBox, true));
+    const z = map.getBoundsZoom(areaBox, true, frameMargins());
+    // closer first and without animation: setMinZoom would zoom in animated, and a setView right after (back from
+    // sharing) would be undone when the animation ends
+    if (map.getZoom() < z) map.setZoom(z, { animate: false });
+    map.setMinZoom(z);
   }
+  /** Map space around the share frame (horizontal and vertical, px); none outside sharing. */
+  function frameMargins() {
+    if (!live.on || !live.w) return L.point(0, 0);
+    const s = map.getSize();
+    return L.point(Math.max(0, s.x - live.w), Math.max(0, s.y - live.h));
+  }
+  /** While sharing: the area widened, at the current zoom, by the map's margins around the frame, so that the map
+   *  can move until the frame (not the screen) touches the edge of the data. Outside sharing: the area. */
+  function frameBounds() {
+    if (!live.on || !live.w) return areaBox;
+    const mr = map.getContainer().getBoundingClientRect(),
+      s = map.getSize(),
+      z = map.getZoom();
+    const left = live.x - mr.left,
+      top = live.y - mr.top,
+      right = s.x - left - live.w,
+      bottom = s.y - top - live.h;
+    const nw = map.project(areaBox.getNorthWest(), z),
+      se = map.project(areaBox.getSouthEast(), z);
+    return L.latLngBounds(
+      map.unproject(L.point(nw.x - left, nw.y - top), z),
+      map.unproject(L.point(se.x + right, se.y + bottom), z),
+    );
+  }
+  /** Minimum zoom and bounds for the frame (sharing) or for the screen (back to the map). */
+  function applyLimits() {
+    // first remove the Mapbox bounds: they follow the screen and would hold Leaflet inside the area; while sharing
+    // they stay off (Leaflet keeps the frame inside the area, Mapbox follows it)
+    glBase?.setMaxBounds(null);
+    map.setMaxBounds(null);
+    updateMinZoom();
+    map.setMaxBounds(frameBounds());
+    if (!live.on) glBase?.setMaxBounds(glBounds(areaNow()));
+  }
+  // the frame's bounds depend on the zoom (fixed margins in pixels): recomputed at every zoom while sharing
+  map.on("zoomend", () => {
+    if (live.on && areaBox) map.setMaxBounds(frameBounds());
+  });
   /** Synoptic chart: always at minimum zoom (the whole area that fits on screen), centred a bit south of Northern
    *  Italy; applies to the view, the phone in landscape and the shared image. */
   function synopticView() {
@@ -10522,8 +10569,8 @@
     const a = areaNow(),
       key = JSON.stringify(a);
     if (key === areaKey) return;
-    if (areaKey && !document.body.classList.contains("synoptic-mode"))
-      localView = map.getBounds();
+    leftSynoptic =
+      !!areaKey && document.body.classList.contains("synoptic-mode");
     // area change (500 hPa chart and back): the other area's colours and lines go away right now, otherwise in the new
     // view they would appear for a moment before the right map (on first opening there is nothing yet)
     if (areaKey) clearOverlay();
@@ -10542,7 +10589,11 @@
     updateMinZoom();
     map.setMaxBounds(areaBox);
     if (syn) synopticView();
-    else map.fitBounds(localView || startView, { animate: false });
+    // back from the 500 hPa chart: the whole map area (minimum zoom), not a zoom into the view left before;
+    // first opening: the initial view (Lombardy)
+    else if (leftSynoptic)
+      map.setView(areaBox.getCenter(), map.getMinZoom(), { animate: false });
+    else map.fitBounds(startView, { animate: false });
     glBase?.setMaxBounds(glBounds(a));
     glSynopticBase();
     styleBorders();
@@ -10581,22 +10632,68 @@
     `<button type="button" data-go="last" aria-label="Alla fine">${icon(["m6 17 5-5-5-5", "m13 17 5-5-5-5"])}</button></div>`;
   document.body.append(lvNav);
   /** First or last stop (in the period with Total, over the run otherwise), like the arrows. */
-  function goEdge(last) {
+  function edgeStep(last) {
     const avail = availableSteps();
     const frames = dualMode()
       ? rangeFrames()
       : slideSteps().filter((x) => avail.has(x));
-    const target = last ? frames.at(-1) : frames[0];
+    return last ? frames.at(-1) : frames[0];
+  }
+  function goEdge(last) {
+    const target = edgeStep(last);
     if (target == null) return;
     setStepKeepingInterval(target);
     ui.step.value = slideSteps().indexOf(state.step);
     update();
   }
+  // ‹ ›: the step moves as soon as the finger touches (quick taps are never lost waiting for the click), and
+  // holding the button keeps going on its own, stopping at the first or last step instead of wrapping around
+  const lvHold = { timer: null, pointer: null };
+  function lvHoldStop() {
+    clearTimeout(lvHold.timer);
+    lvHold.timer = lvHold.pointer = null;
+  }
+  lvNav.addEventListener("pointerdown", (e) => {
+    const b = e.target.closest("button[data-go='1'], button[data-go='-1']");
+    if (!b || !meta || e.button > 0) return;
+    e.preventDefault(); // no text selection or callout on long press
+    lvHoldStop();
+    togglePlay(false);
+    const delta = +b.dataset.go;
+    lvHold.pointer = e.pointerId;
+    goStep(delta);
+    const repeat = (delay) => {
+      lvHold.timer = setTimeout(() => {
+        if (state.step === edgeStep(delta > 0)) return lvHoldStop();
+        goStep(delta);
+        repeat(220);
+      }, delay);
+    };
+    repeat(450); // a tap is a single step; held longer, it starts running
+  });
+  for (const type of ["pointerup", "pointercancel"])
+    window.addEventListener(type, (e) => {
+      if (e.pointerId === lvHold.pointer) lvHoldStop();
+    });
+  lvNav.addEventListener("contextmenu", (e) => e.preventDefault());
+  // on phones a finger held still moves a little: the browser took it as the start of a scroll and cancelled the
+  // pointer (pointercancel), stopping the run at once. Taking the touch here (and touch-action: none in style.css)
+  // leaves it to the button until the finger lifts
+  lvNav.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.target.closest("button[data-go='1'], button[data-go='-1']"))
+        e.preventDefault();
+    },
+    { passive: false },
+  );
   lvNav.addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b || !meta) return;
-    togglePlay(false);
     const go = b.dataset.go;
+    // ‹ › already moved on pointerdown; a click without a pointer (keyboard) still moves one step
+    if ((go === "1" || go === "-1") && e.detail !== 0) return;
+    togglePlay(false);
     if (go === "first" || go === "last") goEdge(go === "last");
     else goStep(+go);
   });
@@ -10851,7 +10948,7 @@
       updateMinZoom();
       if (map.getZoom() < map.getMinZoom())
         map.setZoom(map.getMinZoom(), { animate: false });
-      map.panInsideBounds(areaBox, { animate: false });
+      map.panInsideBounds(frameBounds(), { animate: false });
     });
     setBorders(state.borders, false);
     setExtra(state.extra, false);
