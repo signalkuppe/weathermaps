@@ -5233,3 +5233,157 @@ body.ens-mode .badge {
     transition: none;
   }
 }
+
+/* ================= phones and tablets in portrait: floating menu button =================
+   At the top only a pill with logo, name and model; at the bottom the bar as a pill without play, and on its right
+   a round menu button. The panel opens from that button (scaling out of it) and closes back into it; the button's
+   three lines turn into an X while the panel is open (app.js, setPanelCollapsed). Computers keep the side panel. */
+.fab {
+  display: none;
+}
+@media (max-width: 600px),
+  (orientation: portrait) and (pointer: coarse) and (max-width: 1100px) {
+  :root {
+    --fab-size: 56px;
+    --fab-gap: 8px;
+    /* the bar's distance from the bottom edge (same as .badge) */
+    --bar-bottom: max(8px, calc(env(safe-area-inset-bottom) - 12px));
+  }
+  /* the aside no longer draws a box: its head and body are placed on their own */
+  .panel {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+    max-height: none;
+  }
+  /* top: logo, name and model in a pill; a tap on it opens the menu too */
+  .panel-head,
+  .panel.collapsed .panel-head {
+    position: fixed;
+    top: calc(8px + env(safe-area-inset-top));
+    left: 8px;
+    max-width: calc(100vw - 16px);
+    margin: 0;
+    padding: 8px 16px 8px 12px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+  }
+  @media (display-mode: standalone) {
+    .panel-head,
+    .panel.collapsed .panel-head {
+      top: max(8px, calc(env(safe-area-inset-top) + 16px));
+    }
+  }
+  .panel-head h1 {
+    min-width: 0;
+  }
+  .panel-head h1 > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .head-actions:not(:has(#app-reload:not([hidden]))) {
+    display: none;
+  }
+  .head-actions {
+    margin-left: 10px;
+  }
+  #collapse {
+    display: none;
+  }
+  /* the menu: a card above the round button, growing out of it (transform-origin: its bottom right corner) */
+  .panel-body {
+    position: fixed;
+    right: var(--fab-gap);
+    bottom: calc(var(--bar-bottom) + max(var(--bar-h, 80px), var(--fab-size)) + 10px);
+    width: min(360px, calc(100vw - 2 * var(--fab-gap)));
+    max-height: calc(
+      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 80px), var(--fab-size)) - 10px - 64px -
+        env(safe-area-inset-top)
+    );
+    box-sizing: border-box;
+    background: var(--panel-solid);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+    transform-origin: calc(100% - var(--fab-size) / 2) calc(100% + 10px + var(--fab-size) / 2);
+  }
+  /* bottom: the bar as a pill, no play (the slider and the arrows of the keyboard move the steps), clear of the
+     round button on its right */
+  .badge {
+    right: calc(var(--fab-gap) * 2 + var(--fab-size));
+    border-radius: calc(var(--bar-fold-h, 80px) / 2);
+    padding-left: 22px;
+    padding-right: 18px;
+  }
+  body:not(.radar-mode) .badge > #m-play {
+    display: none;
+  }
+  /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge */
+  .badge.legend-open .legend {
+    overflow: visible;
+  }
+  .fab {
+    position: absolute;
+    z-index: 1001;
+    right: var(--fab-gap);
+    /* centred on the bar with the legend folded */
+    bottom: calc(var(--bar-bottom) + (var(--bar-fold-h, 80px) - var(--fab-size)) / 2);
+    display: grid;
+    place-content: center;
+    gap: 5px;
+    width: var(--fab-size);
+    height: var(--fab-size);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.15s ease;
+  }
+  .fab:active {
+    transform: scale(0.94);
+  }
+  .fab:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+  /* the three lines of the menu symbol; open, the top and bottom ones cross into an X and the middle one fades */
+  .fab span {
+    display: block;
+    width: 22px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+    transition:
+      transform 0.26s cubic-bezier(0.25, 0.1, 0.25, 1),
+      opacity 0.2s ease;
+  }
+  .fab[aria-expanded="true"] span:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+  }
+  .fab[aria-expanded="true"] span:nth-child(2) {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  .fab[aria-expanded="true"] span:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .fab,
+    .fab span {
+      transition: none;
+    }
+  }
+  body.landscape-view .fab {
+    display: none;
+  }
+}

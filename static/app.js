@@ -61,6 +61,7 @@
     probe: $("probe"),
     panel: $("panel"),
     collapse: $("collapse"),
+    fab: $("fab"), // phones: round menu button next to the bottom bar
     appReload: $("app-reload"),
     badge: $("badge"),
     badgeText: $("badge-text"),
@@ -1100,11 +1101,14 @@
           ? ui.badge.offsetHeight -
             (ui.badge.contains(ui.legend) ? ui.legend.offsetHeight : 0)
           : 0;
-        if (h)
+        if (h) {
           document.documentElement.style.setProperty(
             "--logo-bottom",
             `${h + 16}px`,
           );
+          // the bar's height with the legend folded: pill radius and the round menu button next to it (style.css)
+          document.documentElement.style.setProperty("--bar-fold-h", `${h}px`);
+        }
       }).observe(ui.badge);
   }
   setupLegendHandle();
@@ -10340,7 +10344,24 @@
     body._anim?.cancel();
     ui.panel.classList.remove("collapsed"); // measured open; closed again at the end of the closing animation
     const open = body.getBoundingClientRect().height;
-    if (!animate || reduceMotion.matches || collapsed === was) {
+    ui.fab.setAttribute("aria-expanded", String(!collapsed));
+    ui.fab.setAttribute("aria-label", collapsed ? "Apri il menu" : "Chiudi il menu");
+    if (mobileMq.matches && animate && !reduceMotion.matches && collapsed !== was) {
+      // phones: the menu grows out of the round button and goes back into it (transform-origin in style.css)
+      const a = body.animate(
+        {
+          transform: collapsed ? ["scale(1)", "scale(0.15)"] : ["scale(0.15)", "scale(1)"],
+          opacity: collapsed ? [1, 0] : [0, 1],
+        },
+        { duration: collapsed ? 200 : 260, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      );
+      body._anim = a;
+      a.onfinish = () => {
+        body._anim = null;
+        ui.panel._want = undefined;
+        ui.panel.classList.toggle("collapsed", collapsed);
+      };
+    } else if (!animate || reduceMotion.matches || collapsed === was) {
       ui.panel._want = undefined;
       ui.panel.classList.toggle("collapsed", collapsed);
     } else {
@@ -10396,6 +10417,7 @@
   ui.collapse.addEventListener("click", () =>
     setPanelCollapsed(!panelCollapsed()),
   );
+  ui.fab.addEventListener("click", () => setPanelCollapsed(!panelCollapsed()));
   // the whole head (logo and name too) opens and closes the panel, like the − / + button; the other buttons
   // (reload) keep their own action
   ui.panel.querySelector(".panel-head").addEventListener("click", (e) => {
