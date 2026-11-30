@@ -5240,9 +5240,35 @@ body.ens-mode .badge {
    it) and closes back into it; its three lines turn into an X while the panel is open (app.js, setPanelCollapsed).
    Computers keep the side panel and the share button in the bar. */
 .fab-stack,
-.menu-title,
-.share-close-b {
+.menu-title {
   display: none;
+}
+/* share view, on every screen: no + / − (zoom with the wheel, the trackpad or two fingers) and a single close
+   button, round, at the end of the buttons row (the one in the head goes) */
+#share-dialog .share-zoom,
+#share-close {
+  display: none;
+}
+.share-actions {
+  align-items: center;
+}
+.share-actions > .share-close-b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel-solid);
+  color: #fff;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .share-actions > .share-close-b:hover {
+    color: var(--accent);
+  }
 }
 @media (max-width: 600px),
   (orientation: portrait) and (pointer: coarse) and (max-width: 1100px) {
@@ -5305,26 +5331,6 @@ body.ens-mode .badge {
   }
   #collapse {
     display: none;
-  }
-  /* share view: only the close button at the bottom (the one at the top goes) */
-  #share-close {
-    display: none;
-  }
-  /* share view: a round close button at the end of the buttons row, where the share button was */
-  .share-actions {
-    align-items: center;
-  }
-  .share-actions > .share-close-b {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: var(--panel-solid);
-    color: #fff;
   }
   /* the app name, at the top of the menu */
   .menu-title {
