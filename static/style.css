@@ -5338,27 +5338,31 @@ body.ens-mode .badge {
     right: calc(var(--fab-gap) * 2 + var(--fab-w));
     border-radius: calc(var(--bar-fold-h, 62px) / 2);
     grid-template-rows: 0 20px 26px auto; /* the handle is out of the flow (the strip below) */
-    padding: 12px 18px 4px 22px;
+    padding: 10px 18px 8px 22px; /* under the coloured top edge (4 px), the same room above and below */
   }
-  /* the legend handle becomes a thin strip with the field's colour scale along the top edge, inset from the
-     rounded ends; tap it, or swipe up / down on it, to open and close the legend. The touch area is 24 px tall */
+  /* the bar's top edge is a band with the field's colour scale (a background layer, so it follows the rounded
+     ends); the legend handle, invisible, covers the top 24 px of the bar: tap it, or swipe up / down on it, to open
+     and close the legend */
+  .badge {
+    background:
+      var(--legend-strip, none) top / 100% 4px no-repeat border-box,
+      var(--panel);
+  }
+  .badge:has(> .legend[hidden]),
+  .badge:has(> .legend:empty) {
+    background: var(--panel);
+  }
   .badge > .legend-handle {
     position: absolute;
     grid-area: auto; /* with a grid area its box would be that cell, not the bar */
     top: 0;
-    left: 28px;
-    right: 28px;
+    left: 0;
+    right: 0;
     height: 24px;
     margin: 0;
-    align-items: flex-start;
   }
   .badge > .legend-handle span {
-    width: 100%;
-    height: 4px;
-    margin-top: 5px;
-    border-radius: 2px;
-    background: var(--legend-strip, var(--muted));
-    opacity: 0.9;
+    display: none;
   }
   body:not(.radar-mode) .badge-m-time,
   body.radar-mode .badge-radar-text {
