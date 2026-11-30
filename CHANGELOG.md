@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc25
+
+- Barra in basso: chiudendo la legenda gli angoli non scattano più, sul telefono e sul computer; la chiusura parte subito.
+
 ## v1.0.0-rc24
 
 ### Telefono
