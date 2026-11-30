@@ -5363,9 +5363,11 @@ body.ens-mode .badge {
     height: 20px;
     translate: 0 1px;
   }
+  /* the sliders reach 7 px above and below their 26 px row: a 40 px tall touch area for the smaller knobs */
   body:not(.radar-mode) .badge .m-step,
   body.radar-mode .badge-radar #radar-slider {
-    height: 26px;
+    height: 40px;
+    margin-block: -7px;
   }
   body.radar-mode .badge > .extra-close {
     height: 20px;
@@ -5381,6 +5383,14 @@ body.ens-mode .badge {
   }
   .badge .interval-step {
     --interval-thumb-size: 20px;
+  }
+  /* the two knobs of the interval: an invisible 40 px circle around each to grab it (the slider's own size
+     calculations use the visible knob) */
+  .badge .interval-step .range-slider__thumb::after {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
   }
   /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge, and the
      numbers keep some room from the bottom edge */
