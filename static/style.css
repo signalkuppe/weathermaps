@@ -5306,6 +5306,10 @@ body.ens-mode .badge {
   #collapse {
     display: none;
   }
+  /* share view: only the close button at the bottom (the one at the top goes) */
+  #share-close {
+    display: none;
+  }
   /* share view: a round close button at the end of the buttons row, where the share button was */
   .share-actions {
     align-items: center;
