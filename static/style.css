@@ -5752,3 +5752,9 @@ body.landscape-view .fab-stack,
 body.share-live .fab-stack {
   display: none !important;
 }
+
+/* no focus rings, with the keyboard either (a design choice): the keys still work, and lists navigated with the
+   arrows (option menus, search results, map menu) keep their highlighted row */
+:focus-visible {
+  outline: none !important;
+}
