@@ -5525,3 +5525,91 @@ body.ens-mode .badge {
     }
   }
 }
+
+/* ================= computers and tablets in landscape: the shapes and rhythm of the phone layout =================
+   The bar at the bottom as a pill (round play concentric with its left end, the legend handle in the top padding),
+   the panel closed as a pill with logo and model, more room inside the panel. The side panel and play stay. */
+@media (min-width: 1101px),
+  (min-width: 601px) and (orientation: landscape),
+  (min-width: 601px) and (not (pointer: coarse)) {
+  .badge {
+    border-radius: var(--bar-radius, 36px);
+    grid-template-rows: 0 24px 28px auto; /* the handle is out of the flow (see below) */
+    padding: 10px 26px 10px 12px;
+  }
+  .badge > .legend-handle {
+    position: absolute;
+    grid-area: auto; /* with a grid area its box would be that cell, not the bar */
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 22px;
+    margin: 0;
+    align-items: flex-start;
+  }
+  .badge > .legend-handle span {
+    margin-top: 3px;
+  }
+  /* play: centred on the two rows, concentric with the round left end */
+  body:not(.radar-mode) #m-play,
+  body.radar-mode .badge-radar #radar-play {
+    translate: none;
+  }
+  body:not(.radar-mode) .badge-m-time,
+  body:not(.radar-mode) .badge-m-model,
+  body.radar-mode .badge-radar-text {
+    height: 24px;
+    translate: 0 1px;
+  }
+  body:not(.radar-mode) .badge > #share,
+  body.radar-mode .badge > #share,
+  body.radar-mode .badge > .extra-close {
+    height: 24px;
+  }
+  /* the open legend stays clear of the round ends */
+  .badge > .legend {
+    padding-left: 12px;
+    padding-right: 4px;
+  }
+  .badge.legend-open .legend {
+    padding-bottom: 4px;
+  }
+  /* closed panel: a pill with logo and model (the menu symbol stays to open it) */
+  .panel.collapsed {
+    width: max-content;
+    border-radius: 999px;
+  }
+  .panel.collapsed .panel-head {
+    padding: 8px 14px 8px 12px;
+    gap: 12px;
+  }
+  .panel.collapsed .panel-head h1 > span {
+    font-size: 0;
+  }
+  .panel.collapsed .head-model {
+    display: inline;
+    margin-left: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  /* more room in the panel, the rhythm of the phone menu: 18 px sides, 13 px above and below each title */
+  .panel-head {
+    padding: 10px 18px;
+  }
+  .panel-body {
+    padding: 12px 18px 13px;
+    gap: 10px;
+  }
+  .panel-body .points-box summary {
+    padding-block: 13px;
+  }
+  .panel-body > .updated-row {
+    padding-top: 13px;
+    line-height: 16px;
+  }
+  .panel-body .models-body {
+    gap: 12px;
+  }
+}
