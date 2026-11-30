@@ -10418,6 +10418,20 @@
     setPanelCollapsed(!panelCollapsed()),
   );
   ui.fab.addEventListener("click", () => setPanelCollapsed(!panelCollapsed()));
+  // phones: the share button leaves the bottom bar (lower without it) and becomes a small round button above the
+  // menu button; back in the bar on wider screens
+  {
+    const shareBtn = $("share");
+    const placeShare = () => {
+      if (mobileMq.matches) {
+        if (shareBtn.parentElement !== document.body) ui.fab.before(shareBtn);
+      } else if (shareBtn.parentElement !== ui.badge) {
+        ui.badge.insertBefore(shareBtn, $("extra-close"));
+      }
+    };
+    placeShare();
+    mobileMq.addEventListener("change", placeShare);
+  }
   // the whole head (logo and name too) opens and closes the panel, like the − / + button; the other buttons
   // (reload) keep their own action
   ui.panel.querySelector(".panel-head").addEventListener("click", (e) => {
