@@ -5318,10 +5318,10 @@ body.ens-mode .badge {
   .panel-body {
     position: fixed;
     right: var(--fab-gap);
-    bottom: calc(var(--bar-bottom) + max(var(--bar-h, 72px), var(--fab-stack-h)) + 10px);
+    bottom: calc(var(--bar-bottom) + max(var(--bar-h, 62px), var(--fab-stack-h)) + 10px);
     width: min(360px, calc(100vw - 2 * var(--fab-gap)));
     max-height: calc(
-      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 72px), var(--fab-stack-h)) - 10px - 64px -
+      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 62px), var(--fab-stack-h)) - 10px - 64px -
         env(safe-area-inset-top)
     );
     box-sizing: border-box;
@@ -5333,37 +5333,53 @@ body.ens-mode .badge {
     transform-origin: calc(100% - var(--fab-w) / 2) calc(100% + 10px + var(--fab-stack-h) - var(--fab-w) / 2);
   }
   /* bottom: the bar as a pill, no play (the slider moves the steps), clear of the vertical pill on its right.
-     A little more room than before between handle, date and slider, evenly spaced */
+     Date and slider evenly spaced under the colour strip that opens the legend */
   .badge {
     right: calc(var(--fab-gap) * 2 + var(--fab-w));
-    border-radius: calc(var(--bar-fold-h, 72px) / 2);
-    grid-template-rows: auto 22px 28px auto;
-    padding-left: 22px;
-    padding-right: 18px;
-    padding-bottom: 10px;
+    border-radius: calc(var(--bar-fold-h, 62px) / 2);
+    grid-template-rows: 0 20px 26px auto; /* the handle is out of the flow (the strip below) */
+    padding: 12px 18px 4px 22px;
   }
+  /* the legend handle becomes a thin strip with the field's colour scale along the top edge, inset from the
+     rounded ends; tap it, or swipe up / down on it, to open and close the legend. The touch area is 24 px tall */
   .badge > .legend-handle {
-    height: 16px;
-    margin-bottom: -2px;
+    position: absolute;
+    grid-area: auto; /* with a grid area its box would be that cell, not the bar */
+    top: 0;
+    left: 28px;
+    right: 28px;
+    height: 24px;
+    margin: 0;
+    align-items: flex-start;
+  }
+  .badge > .legend-handle span {
+    width: 100%;
+    height: 4px;
+    margin-top: 5px;
+    border-radius: 2px;
+    background: var(--legend-strip, var(--muted));
+    opacity: 0.9;
   }
   body:not(.radar-mode) .badge-m-time,
   body.radar-mode .badge-radar-text {
-    height: 22px;
+    height: 20px;
     translate: 0 1px;
   }
   body:not(.radar-mode) .badge .m-step,
   body.radar-mode .badge-radar #radar-slider {
-    height: 28px;
+    height: 26px;
   }
   body.radar-mode .badge > .extra-close {
-    height: 22px;
+    height: 20px;
   }
   body:not(.radar-mode) .badge > #m-play {
     display: none;
   }
-  /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge */
+  /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge, and the
+     numbers keep some room from the bottom edge */
   .badge.legend-open .legend {
     overflow: visible;
+    padding-bottom: 8px;
   }
   /* the vertical pill: share on top, menu below, a thin line between them; its bottom level with the bar's */
   .fab-stack {
