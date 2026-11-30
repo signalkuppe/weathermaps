@@ -3,6 +3,26 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc24
+
+### Telefono
+
+- Nuovo menu: in basso a destra una pillola nera con condividi e il bottone del menu. Il menu si apre da lì, come una scheda sopra il bottone, e le tre linee diventano una X.
+- In alto resta solo una pillola con logo e modello; il nome dell'app è in cima al menu, che ha più respiro.
+- La barra in basso è una pillola più bassa, senza play: data, slider e la maniglia della legenda. I pallini dello slider sono più piccoli ma facili da prendere.
+- Condividendo, le linee della mappa non diventano più spesse.
+
+### Computer
+
+- Il pannello chiuso è una pillola con logo e modello; aprendolo si allarga nel pannello, e il bottone del menu (che diventa una X) resta sotto il cursore. Il pannello è un po' più largo e le select non tagliano più i nomi.
+- La barra in basso è una pillola più bassa, senza il modello (è già nel pannello).
+- Zoom (+ / −) e condividi sono in una pillola nera in basso a destra.
+- Esc chiude prima la select o la finestra aperta, poi il pannello.
+
+### Condivisione
+
+- La schermata si apre e si chiude con un'animazione; si chiude con la X tonda in basso e non ha più i bottoni dello zoom.
+
 ## v1.0.0-rc23
 
 ### Nuova carta: Vento - Geop. 500
