@@ -10456,20 +10456,12 @@
     setPanelCollapsed(!panelCollapsed()),
   );
   ui.fab.addEventListener("click", () => setPanelCollapsed(!panelCollapsed()));
-  // phones: the share button leaves the bottom bar and goes into the vertical pill, above the menu button; back in
-  // the bar on wider screens
-  {
-    const shareBtn = $("share");
-    const placeShare = () => {
-      if (mobileMq.matches) {
-        if (shareBtn.parentElement !== ui.fab.parentElement) ui.fab.before(shareBtn);
-      } else if (shareBtn.parentElement !== ui.badge) {
-        ui.badge.insertBefore(shareBtn, $("extra-close"));
-      }
-    };
-    placeShare();
-    mobileMq.addEventListener("change", placeShare);
-  }
+  // the share button leaves the bottom bar and goes into the vertical pill of map commands: above the menu button
+  // on phones, under the zoom buttons on computers
+  ui.fab.before($("share"));
+  // zoom + / − of the pill (computers): the Mapbox map when it drives the view, otherwise the Leaflet one
+  $("zoom-in").addEventListener("click", () => (glBase ? glBase.zoomIn() : map.zoomIn()));
+  $("zoom-out").addEventListener("click", () => (glBase ? glBase.zoomOut() : map.zoomOut()));
   // the whole head (logo and name too) opens and closes the panel, like the − / + button; the other buttons
   // (reload) keep their own action
   ui.panel.querySelector(".panel-head").addEventListener("click", (e) => {

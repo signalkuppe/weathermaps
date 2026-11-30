@@ -837,10 +837,19 @@
         </svg>
       </button>
     </div>
-    <!-- phones and tablets in portrait: vertical pill to the right of the bottom bar, share on top (moved here by
-         app.js) and the menu button below; the panel opens from it and the three lines turn into an X while it is
-         open (app.js, setPanelCollapsed) -->
+    <!-- vertical pill of map commands. Phones and tablets in portrait: to the right of the bottom bar, share on top
+         (moved here by app.js) and the menu button below; the panel opens from it and the three lines turn into an
+         X while it is open (app.js, setPanelCollapsed). Computers: bottom right, zoom + / − and share -->
     <div id="fab-stack" class="fab-stack">
+    <!-- computers: zoom of the map (phones zoom with two fingers); Lucide "plus" / "minus" (ISC) -->
+    <button id="zoom-in" class="fab-zoom" type="button" aria-label="Ingrandisci" title="Ingrandisci">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.25"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /><path d="M12 5v14" /></svg>
+    </button>
+    <button id="zoom-out" class="fab-zoom" type="button" aria-label="Riduci" title="Riduci">
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.25"
+        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" /></svg>
+    </button>
     <button
       id="fab"
       class="fab"
