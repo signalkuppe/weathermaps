@@ -840,8 +840,10 @@
         </svg>
       </button>
     </div>
-    <!-- phones and tablets in portrait: round menu button to the right of the bottom bar; the panel opens from it
-         and the three lines turn into an X while it is open (app.js, setPanelCollapsed) -->
+    <!-- phones and tablets in portrait: vertical pill to the right of the bottom bar, share on top (moved here by
+         app.js) and the menu button below; the panel opens from it and the three lines turn into an X while it is
+         open (app.js, setPanelCollapsed) -->
+    <div id="fab-stack" class="fab-stack">
     <button
       id="fab"
       class="fab"
@@ -852,6 +854,7 @@
     >
       <span></span><span></span><span></span>
     </button>
+    </div>
     <div id="share-toast" class="share-toast" role="status" hidden></div>
     <div id="ens-empty" class="ens-empty" role="status" hidden>
       <b>Nessuna località</b>

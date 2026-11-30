@@ -5234,19 +5234,21 @@ body.ens-mode .badge {
   }
 }
 
-/* ================= phones and tablets in portrait: floating menu button =================
-   At the top only a pill with logo, name and model; at the bottom the bar as a pill without play, and on its right
-   a round menu button. The panel opens from that button (scaling out of it) and closes back into it; the button's
-   three lines turn into an X while the panel is open (app.js, setPanelCollapsed). Computers keep the side panel. */
-.fab,
+/* ================= phones and tablets in portrait: floating menu =================
+   At the top only a pill with logo and model; at the bottom the bar as a pill without play, and on its right a
+   vertical pill with two buttons: share on top, menu below. The panel opens from the menu button (scaling out of
+   it) and closes back into it; its three lines turn into an X while the panel is open (app.js, setPanelCollapsed).
+   Computers keep the side panel and the share button in the bar. */
+.fab-stack,
 .menu-title {
   display: none;
 }
 @media (max-width: 600px),
   (orientation: portrait) and (pointer: coarse) and (max-width: 1100px) {
   :root {
-    --fab-size: 56px;
+    --fab-w: 52px; /* width of the vertical pill and height of each of its two buttons */
     --fab-gap: 8px;
+    --fab-stack-h: calc(2 * var(--fab-w) + 1px); /* two buttons and the line between them */
     /* the bar's distance from the bottom edge (same as .badge) */
     --bar-bottom: max(8px, calc(env(safe-area-inset-bottom) - 12px));
   }
@@ -5258,7 +5260,7 @@ body.ens-mode .badge {
     pointer-events: none;
     max-height: none;
   }
-  /* top: logo, name and model in a pill; a tap on it opens the menu too */
+  /* top: logo and model in a pill; a tap on it opens the menu too */
   .panel-head,
   .panel.collapsed .panel-head {
     position: fixed;
@@ -5286,6 +5288,13 @@ body.ens-mode .badge {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 0; /* "Weathermaps" hidden (it heads the menu), the model stays */
+  }
+  .panel-head .head-model {
+    margin-left: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
   }
   .head-actions:not(:has(#app-reload:not([hidden]))) {
     display: none;
@@ -5296,96 +5305,7 @@ body.ens-mode .badge {
   #collapse {
     display: none;
   }
-  /* the menu: a card above the round button, growing out of it (transform-origin: its bottom right corner) */
-  .panel-body {
-    position: fixed;
-    right: var(--fab-gap);
-    bottom: calc(var(--bar-bottom) + max(var(--bar-h, 80px), var(--fab-size)) + 10px);
-    width: min(360px, calc(100vw - 2 * var(--fab-gap)));
-    max-height: calc(
-      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 80px), var(--fab-size)) - 10px - 64px -
-        env(safe-area-inset-top)
-    );
-    box-sizing: border-box;
-    background: var(--panel-solid);
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    box-shadow: var(--shadow);
-    pointer-events: auto;
-    transform-origin: calc(100% - var(--fab-size) / 2) calc(100% + 10px + var(--fab-size) / 2);
-  }
-  /* bottom: the bar as a pill, no play (the slider and the arrows of the keyboard move the steps), clear of the
-     round button on its right */
-  .badge {
-    right: calc(var(--fab-gap) * 2 + var(--fab-size));
-    border-radius: calc(var(--bar-fold-h, 80px) / 2);
-    padding-left: 22px;
-    padding-right: 18px;
-  }
-  body:not(.radar-mode) .badge > #m-play {
-    display: none;
-  }
-  /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge */
-  .badge.legend-open .legend {
-    overflow: visible;
-  }
-  .fab {
-    position: absolute;
-    z-index: 1001;
-    right: var(--fab-gap);
-    /* centred on the bar with the legend folded */
-    bottom: calc(var(--bar-bottom) + (var(--bar-fold-h, 80px) - var(--fab-size)) / 2);
-    display: grid;
-    place-content: center;
-    gap: 5px;
-    width: var(--fab-size);
-    height: var(--fab-size);
-    padding: 0;
-    border: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: var(--panel-solid);
-    color: #fff;
-    box-shadow: var(--shadow);
-    cursor: pointer;
-    -webkit-tap-highlight-color: transparent;
-    transition: transform 0.15s ease;
-  }
-  /* share: out of the bar, a smaller round button stacked above the menu button, centred on it */
-  body > #share {
-    position: absolute;
-    z-index: 1001;
-    right: calc(var(--fab-gap) + (var(--fab-size) - 44px) / 2);
-    bottom: calc(var(--bar-bottom) + (var(--bar-fold-h, 64px) - var(--fab-size)) / 2 + var(--fab-size) + 10px);
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--line);
-    border-radius: 50%;
-    background: var(--panel-solid);
-    color: #fff;
-    box-shadow: var(--shadow);
-    -webkit-tap-highlight-color: transparent;
-  }
-  /* menu open: the share button steps aside (the menu card covers its place) */
-  body > #share {
-    transition:
-      opacity 0.18s ease,
-      scale 0.18s ease;
-  }
-  body:has(#fab[aria-expanded="true"]) > #share {
-    opacity: 0;
-    scale: 0.6;
-    pointer-events: none;
-  }
-  body.landscape-view > #share,
-  body.radar-mode.radar-loading > #share {
-    display: none;
-  }
-  /* the app name, at the top of the menu (not in the pill at the top) */
+  /* the app name, at the top of the menu */
   .menu-title {
     display: flex;
     align-items: center;
@@ -5394,42 +5314,110 @@ body.ens-mode .badge {
     font-size: 15px;
     font-weight: 650;
   }
-  .panel-head h1 > span {
-    font-size: 0; /* "Weathermaps" hidden, the model stays */
+  /* the menu: a card above the vertical pill, growing out of its menu button (transform-origin) */
+  .panel-body {
+    position: fixed;
+    right: var(--fab-gap);
+    bottom: calc(var(--bar-bottom) + max(var(--bar-h, 72px), var(--fab-stack-h)) + 10px);
+    width: min(360px, calc(100vw - 2 * var(--fab-gap)));
+    max-height: calc(
+      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 72px), var(--fab-stack-h)) - 10px - 64px -
+        env(safe-area-inset-top)
+    );
+    box-sizing: border-box;
+    background: var(--panel-solid);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    pointer-events: auto;
+    transform-origin: calc(100% - var(--fab-w) / 2) calc(100% + 10px + var(--fab-stack-h) - var(--fab-w) / 2);
   }
-  .panel-head .head-model {
-    margin-left: 6px;
-    font-size: 13px;
-    font-weight: 600;
-    color: var(--fg);
-  }
-  /* a lower bar: handle, date and slider closer together (about 64 px instead of 80) */
+  /* bottom: the bar as a pill, no play (the slider moves the steps), clear of the vertical pill on its right.
+     A little more room than before between handle, date and slider, evenly spaced */
   .badge {
-    grid-template-rows: auto 20px 26px auto;
-    padding-bottom: 6px;
+    right: calc(var(--fab-gap) * 2 + var(--fab-w));
+    border-radius: calc(var(--bar-fold-h, 72px) / 2);
+    grid-template-rows: auto 22px 28px auto;
+    padding-left: 22px;
+    padding-right: 18px;
+    padding-bottom: 10px;
   }
   .badge > .legend-handle {
-    height: 14px;
-    margin-bottom: -4px;
+    height: 16px;
+    margin-bottom: -2px;
   }
   body:not(.radar-mode) .badge-m-time,
   body.radar-mode .badge-radar-text {
-    height: 20px;
+    height: 22px;
     translate: 0 1px;
   }
   body:not(.radar-mode) .badge .m-step,
   body.radar-mode .badge-radar #radar-slider {
-    height: 26px;
+    height: 28px;
   }
   body.radar-mode .badge > .extra-close {
-    height: 20px;
+    height: 22px;
   }
-  .fab:active {
-    transform: scale(0.94);
+  body:not(.radar-mode) .badge > #m-play {
+    display: none;
   }
-  .fab:focus-visible {
+  /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge */
+  .badge.legend-open .legend {
+    overflow: visible;
+  }
+  /* the vertical pill: share on top, menu below, a thin line between them; its bottom level with the bar's */
+  .fab-stack {
+    position: absolute;
+    z-index: 1001;
+    right: var(--fab-gap);
+    bottom: var(--bar-bottom);
+    display: flex;
+    flex-direction: column;
+    width: var(--fab-w);
+    overflow: hidden;
+    background: var(--panel-solid);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    box-shadow: var(--shadow);
+  }
+  body.landscape-view .fab-stack {
+    display: none;
+  }
+  .fab-stack > button {
+    position: static;
+    display: grid;
+    place-items: center;
+    place-content: center;
+    width: 100%;
+    height: var(--fab-w);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: #fff;
+    box-shadow: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: background-color 0.15s ease;
+  }
+  .fab-stack > button:active {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  .fab-stack > button:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: -4px;
+  }
+  .fab-stack > #share {
+    order: 0; /* in the bar it has its own order */
+    border-bottom: 1px solid var(--line);
+    height: calc(var(--fab-w) + 1px);
+  }
+  body.radar-mode.radar-loading .fab-stack > #share {
+    visibility: hidden;
+  }
+  .fab {
+    gap: 5px;
   }
   /* the three lines of the menu symbol; open, the top and bottom ones cross into an X and the middle one fades */
   .fab span {
@@ -5453,12 +5441,8 @@ body.ens-mode .badge {
     transform: translateY(-7px) rotate(-45deg);
   }
   @media (prefers-reduced-motion: reduce) {
-    .fab,
     .fab span {
       transition: none;
     }
-  }
-  body.landscape-view .fab {
-    display: none;
   }
 }
