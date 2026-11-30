@@ -5318,8 +5318,14 @@ body.ens-mode .badge {
      section titles and rows further apart */
   .panel-body {
     --pp: 18px;
-    padding: 16px var(--pp) 16px;
+    padding: 16px var(--pp) 13px;
     gap: 10px;
+  }
+  /* last row (updated, version): the same rhythm as the section titles above it, 13 px above and below a 16 px
+     line (the bottom 13 px is the card's padding) */
+  .panel-body > .updated-row {
+    padding-top: 13px;
+    line-height: 16px;
   }
   .panel-body .points-box summary {
     padding-block: 13px;
