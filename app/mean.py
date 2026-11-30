@@ -113,9 +113,10 @@ def _build(store: Store) -> dict:
     for var in variables.REGISTRY.values():
         chosen = {m: latest[m] for m in var.selectors if m in latest}
         if var.area:
-            # synoptic chart (GFS and ECMWF only, same grid): on its own area, at 0.25° like the two models
+            # synoptic chart (GFS and ECMWF only, same grid): on its own area, at 0.25° like the two models (0.5° for the
+            # half-resolution 500 hPa wind, like its members)
             a = BBox.parse(var.area)
-            vdlat = vdlon = AREA_DSTEP
+            vdlat = vdlon = AREA_DSTEP * (2 if var.half_res else 1)
             vlats = a.lat_min + np.arange(int(round((a.lat_max - a.lat_min) / vdlat)) + 1) * vdlat
             vlons = a.lon_min + np.arange(int(round((a.lon_max - a.lon_min) / vdlon)) + 1) * vdlon
         else:

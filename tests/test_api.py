@@ -349,7 +349,7 @@ def test_meta_wind_vectors_and_hidden_components(client):
     vs = {v["id"]: v for v in client.get("/api/meta").json()["variables"]}
     assert "u10" not in vs and "v700" not in vs  # hidden components
     w = vs["wind10"]
-    assert w["kind"] == "vector" and w["vector"] == {"u": "u10", "v": "v10"} and w["units"] == "km/h"
+    assert w["kind"] == "vector" and w["vector"] == {"id": "wind10", "u": "u10", "v": "v10"} and w["units"] == "km/h"
     assert "icon-ch1" in w["models"] and "icon-ch1" not in vs["wind700"]["models"]
 
 
@@ -518,3 +518,72 @@ def test_synoptic_fields_of_an_older_area_are_removed(tmp_path):
     assert not store.has("gfs", "2026112900", "z500", 24) and not store.has("mean", "2026112900", "z500", 24)
     assert store.has("ecmwf", "2026112900", "z500", 24) and store.has("gfs", "2026112900", "t2m", 24)
     assert fetcher.purge_other_areas(store) == []
+
+
+def test_upper_air_chart_wind_and_geopotential_500(client):
+    """500 hPa wind in colour (speed) with arrows and the geopotential as lines: synoptic area, global models, to the end
+    of the run; the wind itself is not a menu entry of its own."""
+    from app import fetcher
+
+    vs = {v["id"]: v for v in client.get("/api/meta").json()["variables"]}
+    assert "wind500" not in vs and "u500" not in vs
+    up = vs["wind500_z500"]
+    assert up["kind"] == "vector" and up["vector"] == {"id": "wind500", "u": "u500", "v": "v500"}
+    assert up["contour_field"] == "z500" and up["contours"]["step"] == 4 and up["arrow_max"] == 200
+    assert up["area"] == {"lat_min": 15, "lat_max": 72, "lon_min": -70, "lon_max": 64}
+    assert up["models"] == ["aifs", "ecmwf", "gfs", "mean"] and up["units"] == "km/h"
+    assert up["steps"]["gfs"][-1] == 384 and up["steps"]["ecmwf"][-1] == 360  # slider to the end of the run
+    ids = [v["id"] for v in client.get("/api/meta").json()["variables"]]
+    assert ids.index("wind500_z500") == ids.index("z500_msl") + 2  # after the synoptic chart (and UR e vento 850)
+    u = variables.get("u500")
+    assert u.half_res and u.convert["gfs"](10.0) == pytest.approx(36)
+    assert u.selectors["aifs"] == u.selectors["ecmwf"]
+    store = Store(data_dir=tmp_path_store(client))
+    assert fetcher.area_of(u, store) == BBox.parse("15,72,-70,64")
+    assert fetcher.steps_for(u, "gfs")[-1] == 384 and fetcher.steps_for(u, "ecmwf")[-1] == 360
+
+
+def tmp_path_store(client) -> Path:
+    return client.app.state.store.data_dir
+
+
+def test_wind500_median_at_half_resolution(tmp_path):
+    """The median of the 500 hPa wind stays on the 0.5° grid of its members (half resolution), on the synoptic area."""
+    from app import mean
+    from app.fetcher import steps_for
+
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    for comp in ("u500", "v500"):
+        var = variables.get(comp)
+        for model, val in (("gfs", 100.0), ("ecmwf", 120.0)):
+            for s in steps_for(var, model):
+                store.save(model, "2026110900", comp, s,
+                           Field(values=np.full((115, 269), val, np.float32), lat0=15, lon0=-70, dlat=0.5, dlon=0.5),
+                           )
+    mean.build_mean(store)
+    vals, grid = store.load("mean", "2026110900", "u500", 24)
+    assert grid == {"lat0": 15, "lon0": -70, "dlat": 0.5, "dlon": 0.5, "nx": 269, "ny": 115}
+    assert np.nanmin(vals) == pytest.approx(110) and np.nanmax(vals) == pytest.approx(110)
+
+
+def test_wind500_stored_at_half_resolution(tmp_path, monkeypatch):
+    """The 0.25° global models' 500 hPa wind is stored at 0.5° (huge area); the 0.25° low-level winds stay as they are."""
+    from datetime import datetime, timezone
+    from app import fetcher
+
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    monkeypatch.setattr(type(fetcher.MODELS["gfs"]), "candidate_runs",
+                        lambda self, now=None, count=2: [datetime(2026, 11, 9, 0, tzinfo=timezone.utc)])
+
+    def fake_fetch(source, client, run, step, var, bbox):
+        if step > 3 or var.id not in ("u500", "u850"):
+            raise fetcher.NotAvailable()
+        ny, nx = int((bbox.lat_max - bbox.lat_min) / 0.25) + 1, int((bbox.lon_max - bbox.lon_min) / 0.25) + 1
+        return Field(values=np.zeros((ny, nx), np.float32), lat0=bbox.lat_min, lon0=bbox.lon_min, dlat=0.25, dlon=0.25)
+
+    monkeypatch.setattr(fetcher, "_fetch_field", fake_fetch)
+    monkeypatch.setattr(fetcher, "_convert", lambda var, model_id, field: field)
+    fetcher._update("gfs", store, None)
+    assert store.load("gfs", "2026110900", "u500", 3)[1] == {"lat0": 15, "lon0": -70, "dlat": 0.5, "dlon": 0.5,
+                                                             "nx": 269, "ny": 115}
+    assert store.load("gfs", "2026110900", "u850", 3)[1]["dlat"] == 0.25

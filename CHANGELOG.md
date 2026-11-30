@@ -3,6 +3,17 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc23
+
+### Nuova carta: Vento - Geop. 500
+
+- Nel gruppo Sinottica c'è una nuova carta in quota: la velocità del vento a 500 hPa a colori (la corrente a getto risalta dal verde al rosso), le frecce con la direzione e, con la lunghezza, la forza del vento, e le linee del geopotenziale ogni 4 dam con la 552 in grassetto.
+- Per GFS, ECMWF, AIFS e la loro mediana, sulla stessa area della carta sinottica e fino alla fine della corsa.
+
+### Condivisione
+
+- Sul telefono, condividendo le carte a 500 hPa le linee bianche non diventano più spesse.
+
 ## v1.0.0-rc22
 
 - Carta sinottica: le mappe delle corse già scaricate prima della rc21 non sono più tagliate in basso con una fascia grigia. Vengono riscaricate sull'area nuova, fino al Nord Africa.

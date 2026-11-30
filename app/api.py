@@ -49,7 +49,7 @@ def refresh(request: Request, model: str):
 def _with_steps(item: dict) -> dict:
     """Menu entry with, for fields that have their own steps (synoptic chart, to the end of the run), the steps of
     each model: the page's slider uses them instead of the shared `steps`."""
-    var = variables.REGISTRY.get(item.get("field") or item["id"])
+    var = variables.REGISTRY.get(item.get("field") or (item.get("vector") or {}).get("u") or item["id"])
     if not var or not var.steps:
         return item
     return {**item, "steps": {m: steps_for(var, m) for m in item["models"]}}

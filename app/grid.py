@@ -125,9 +125,10 @@ def _field_from_handle(gid) -> Field:
 HALF_RES_BELOW = 0.05  # degrees: only the finest grids are halved
 
 
-def halve(field: Field) -> Field:
-    """One cell out of two per side (a quarter of the data) if the grid is finer than 0.05°; otherwise unchanged."""
-    if field.dlat >= HALF_RES_BELOW and field.dlon >= HALF_RES_BELOW:
+def halve(field: Field, always: bool = False) -> Field:
+    """One cell out of two per side (a quarter of the data) if the grid is finer than 0.05° or `always`; otherwise
+    unchanged."""
+    if not always and field.dlat >= HALF_RES_BELOW and field.dlon >= HALF_RES_BELOW:
         return field
     return Field(values=np.ascontiguousarray(field.values[::2, ::2]), lat0=field.lat0, lon0=field.lon0,
                  dlat=field.dlat * 2, dlon=field.dlon * 2, short_name=field.short_name,

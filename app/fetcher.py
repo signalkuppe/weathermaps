@@ -250,7 +250,8 @@ def _update(model_id: str, store: Store, now: datetime | None) -> dict:
                         break
                     field = _convert(var, model_id, field)
                     if var.half_res:
-                        field = halve(field)
+                        # the synoptic chart's area is huge: its winds at 0.5° even from the 0.25° global models
+                        field = halve(field, always=bool(var.area))
                     store.save(model_id, rid, var.id, step, field)
                     got += 1
                     STATUS[model_id]["downloaded"] += 1  # progress visible during the update

@@ -1746,7 +1746,7 @@
     ["Temperatura", "temp", ["t2m", "tw2m", "t850"]],
     ["Neve e quote", "snow", ["sf", "hzero", "hwzero", "snowlmt"]],
     ["Vento", "wind", ["wind10", "wind700", "wind850", "r850_wind850"]],
-    ["Sinottica", "gauge", ["z500_msl"]],
+    ["Sinottica", "gauge", ["z500_msl", "wind500_z500"]],
   ];
   const RECENT_COUNT = 4; // "Appena aggiornati": the models whose data arrived last
   const FRESH_MIN = 60; // green dot: data arrived within the last hour
@@ -2739,7 +2739,7 @@
     if (!cache.has(key)) {
       // static: the two components are in a single file per step (fewer files to publish)
       const parts = STATIC
-        ? getField(step, "value", { ...ctx, var: state.var }).then((b) => [
+        ? getField(step, "value", { ...ctx, var: vec.id || state.var }).then((b) => [
             { ...b, values: b.u },
             { ...b, values: b.v },
           ])
@@ -3377,6 +3377,7 @@
     arrowsLayer.clearLayers();
     const f = current?.u ? current : currentArrows; // "Vento" entry or combined with arrows
     if (!f?.u) return;
+    const top = variable()?.arrow_max || 80; // km/h of the longest arrow (500 hPa: the jet, up to 200)
     const su = sampler({ grid: f.grid, values: f.u }, false),
       sv = sampler({ grid: f.grid, values: f.v }, false);
     const size = map.getSize();
@@ -3390,7 +3391,7 @@
         if (u == null || v == null) continue;
         const sp = Math.hypot(u, v);
         if (sp < 2) continue; // calm: no arrow
-        const len = 9 + (Math.min(sp, 80) / 80) * 13; // 9–22 px
+        const len = 9 + (Math.min(sp, top) / top) * 13; // 9–22 px
         const dx = u / sp,
           dy = -v / sp; // screen: y pointing down
         const x0 = x - (dx * len) / 2,
@@ -4009,10 +4010,12 @@
   }
   const isoLines = L.layerGroup().addTo(map);
   // line thickness: a little thinner on phones (small screen, the lines covered the colours), a little thicker in
-  // the shared image (seen enlarged, they looked thin)
+  // the shared image (seen enlarged, they looked thin). Not on the synoptic charts: their white isobars and isohypses
+  // are already bold and dense, and on a phone (the frame is enlarged ~3× into the image) the boost made them fat.
+  // Re-applied after every drawing of the lines, so a change of field picks the right thickness.
   let isoSharing = false;
   function isoWeights() {
-    const k = isoSharing ? 1.3 : mobileMq.matches ? 0.75 : 1;
+    const k = isoSharing && !synoptic() ? 1.3 : mobileMq.matches ? 0.75 : 1;
     isoLines.eachLayer((l) => {
       if (l._wmWeight) l.setStyle({ weight: l._wmWeight * k });
     });

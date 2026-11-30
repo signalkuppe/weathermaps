@@ -35,7 +35,7 @@ def test_fields_of_the_new_models():
     ifs = {v.id for v in variables.REGISTRY.values() if "ecmwf" in v.selectors}
     assert {v.id for v in variables.REGISTRY.values() if "aifs" in v.selectors} == ifs
     # the 0.1° without the synoptic chart
-    assert {v.id for v in variables.REGISTRY.values() if "ecmwf-hres" in v.selectors} == ifs - {"z500", "msl"}
+    assert {v.id for v in variables.REGISTRY.values() if "ecmwf-hres" in v.selectors} == ifs - {"z500", "msl", "u500", "v500"}
     tp = variables.REGISTRY["tp"]
     # IFS in metres of water, AIFS already in mm (kg m-2): the GRIB units of the two open datasets
     assert tp.convert["ecmwf-hres"](0.001) == pytest.approx(1.0) and tp.convert["aifs"](1.0) == pytest.approx(1.0)

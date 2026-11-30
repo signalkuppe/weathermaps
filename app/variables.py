@@ -761,6 +761,48 @@ for _lvl in ("10", "700", "850"):
         register(_wind_component(_c, _lvl))
 
 
+# 500 hPa wind (about 5500 m): the flow at mid-troposphere, with the jet stream above 150-200 km/h. Its own scale, from
+# light tones for the weak flow to the strong colours of the jet. Only the global models, on the synoptic chart's area
+# and to the end of the run like the geopotential; at half resolution (0.5°) like the other winds, enough for the
+# large-scale flow (the arrows are one every ~46 px anyway).
+WIND500_SCALE = ColorScale(
+    thresholds=[0, 30, 50, 70, 90, 110, 130, 150, 175, 200, 250, 300],
+    colors=[
+        "#f4f6f8",  # < 30 km/h
+        "#dde8f0",  # 30-50
+        "#b9d6ea",  # 50-70
+        "#8cc3e3",  # 70-90
+        "#7fd38b",  # 90-110
+        "#d9ef8b",  # 110-130
+        "#fee08b",  # 130-150
+        "#fdae61",  # 150-175
+        "#f46d43",  # 175-200
+        "#d73027",  # 200-250
+        "#a50026",  # 250-300
+        "#6a1b9a",  # > 300
+    ],
+    transparent_below=None,
+    continuous=True,
+)
+
+
+def _wind500_component(comp: str) -> Variable:
+    u = comp == "u"
+    sel = {
+        "gfs": GribSelector(var="UGRD" if u else "VGRD", level="500_mb"),
+        "ecmwf": GribSelector(param="u" if u else "v", levtype="pl", levelist="500"),
+    }
+    return Variable(
+        id=f"{comp}500", label=f"Vento 500 hPa ({'verso est' if u else 'verso nord'})", units="km/h", kind="instant",
+        selectors=sel, convert={m: _ms_to_kmh for m in sel}, scale=WIND500_SCALE, decimals=0,
+        hidden=True, half_res=True, area=SYNOPTIC_AREA, steps=LONG_STEPS,
+    )
+
+
+for _c in ("u", "v"):
+    register(_wind500_component(_c))
+
+
 def rh_from_q(t_k, q, p_hpa):
     """Relative humidity (%) from temperature (K), specific humidity (kg/kg) and pressure (hPa): vapour pressure
     e = q p / (0.622 + 0.378 q), saturation over water with Bolton's formula. For models that publish only the
@@ -833,6 +875,8 @@ VECTORS = [
     {"id": "wind10", "label": "Vento 10 m", "u": "u10", "v": "v10"},
     {"id": "wind700", "label": "Vento 700 hPa", "u": "u700", "v": "v700"},
     {"id": "wind850", "label": "Vento 850 hPa", "u": "u850", "v": "v850"},
+    # only inside the combined entry "Geop. 500 e vento" (published as its own files like the others, not in the menu)
+    {"id": "wind500", "label": "Vento 500 hPa", "u": "u500", "v": "v500", "menu": False},
 ]
 
 
@@ -857,6 +901,18 @@ COMBOS = [
         "field": "z500",
         "contour_field": "msl",
         "contours": {"label": "Isobare", "units": "hPa", "step": 5, "bold": [1015]},
+    },
+    {
+        # upper-air chart: 500 hPa wind speed in colour (jet stream), arrows for its direction and the geopotential
+        # as lines every 4 dam (the 552 dam line in bold, the classic edge of the cold air at that height)
+        "id": "wind500_z500",
+        "label": "Vento e geop. 500 hPa",
+        "menu_label": "Vento - Geop. 500",  # in the dropdown
+        "after": "z500_msl",
+        "vector": "wind500",  # colours: speed from the two components; arrows: direction, length by strength
+        "arrow_max": 200,  # km/h of the longest arrow (the low-level winds use 80)
+        "contour_field": "z500",
+        "contours": {"label": "Geopotenziale", "units": "dam", "step": 4, "bold": [552]},
     },
     {
         "id": "tp_wind700",
@@ -895,15 +951,26 @@ def menu() -> list[dict]:
                     out.append(item)
             after = [c["id"] for c in added]
     for vec in VECTORS:
-        u, v = REGISTRY[vec["u"]].as_dict(), REGISTRY[vec["v"]].as_dict()
-        models = [m for m in u["models"] if m in v["models"]]
-        out.append({**u, "id": vec["id"], "label": vec["label"], "menu_label": vec.get("menu_label"), "kind": "vector", "rank": "desc",
-                    "vector": {"u": vec["u"], "v": vec["v"]}, "models": models})
+        if vec.get("menu", True):
+            out.append(_vector_item(vec))
     return out
 
 
+def _vector_item(vec: dict) -> dict:
+    """Menu entry of a wind: speed in colour from the two components (the page derives it), arrows for the direction."""
+    u, v = REGISTRY[vec["u"]].as_dict(), REGISTRY[vec["v"]].as_dict()
+    models = [m for m in u["models"] if m in v["models"]]
+    return {**u, "id": vec["id"], "label": vec["label"], "menu_label": vec.get("menu_label"), "kind": "vector",
+            "rank": "desc", "vector": {"id": vec["id"], "u": vec["u"], "v": vec["v"]}, "models": models}
+
+
 def _combo_item(c: dict) -> dict | None:
-    base = REGISTRY[c["field"]].as_dict()
+    if "vector" in c:  # wind colours (speed) and arrows: the base is the wind entry
+        base = _vector_item(next(v for v in VECTORS if v["id"] == c["vector"]))
+        base = {**base, "base_label": base["label"], "arrow_max": c.get("arrow_max")}
+    else:
+        base = REGISTRY[c["field"]].as_dict()
+        base = {**base, "field": c["field"]}
     extra: dict = {}
     if "contour_field" in c:
         lines = REGISTRY[c["contour_field"]].as_dict()
@@ -916,8 +983,8 @@ def _combo_item(c: dict) -> dict | None:
     models = [m for m in base["models"] if all(m in n for n in needs)]
     if not models:
         return None
-    return {**base, "id": c["id"], "label": c["label"], "menu_label": c.get("menu_label"), "base_label": base["label"], "field": c["field"], **extra,
-            "models": models}
+    return {"base_label": base["label"], **base, "id": c["id"], "label": c["label"], "menu_label": c.get("menu_label"),
+            **extra, "models": models}
 
 
 def get(var_id: str) -> Variable:
