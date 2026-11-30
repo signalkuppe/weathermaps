@@ -2124,6 +2124,8 @@ body.radar-mode .badge-radar .badge-btn {
   background: var(--fg); /* the colour of the "Weathermaps" title, not the muted grey of the section chevrons */
 }
 :root {
+  /* Lucide "x" (ISC) */
+  --close-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E");
   --menu-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6h16M4 12h16M4 18h16'/%3E%3C/svg%3E");
 }
 @media (hover: hover) {
@@ -5577,38 +5579,34 @@ body.ens-mode .badge {
   .badge.legend-open .legend {
     padding-bottom: 4px;
   }
-  /* the same corner radius open and closed: closed, the panel is exactly a pill (head 46 px tall, radius 23 px).
-     Open, it is a side panel the whole height of the window, sliding in from the left (app.js, setPanelCollapsed),
-     with logo, app name and model in its head */
+  /* the same corner radius open and closed: closed, the panel is exactly a pill (head 46 px tall, radius 23 px);
+     open, it keeps those corners and the pill grows into the panel (app.js, setPanelCollapsed) */
   .panel {
     border-radius: 23px;
   }
-  .panel:not(.collapsed) {
-    bottom: calc(12px + env(safe-area-inset-bottom));
-    width: 320px;
-    max-height: none;
+  /* the menu / close button first, on the left: it stays in the same place in both states, so after a click the
+     pointer is already on the button that closes; the menu symbol turns into an X while the panel is open */
+  .panel-head .head-actions {
+    order: -1;
+    margin-right: 10px;
   }
-  .panel:not(.collapsed) .panel-body {
-    flex: 1;
-    align-content: start;
-    overflow-y: auto;
-    overscroll-behavior: contain;
+  .panel-head {
+    justify-content: flex-start;
   }
-  .panel:not(.collapsed) .head-model {
-    display: inline;
-    margin-left: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--muted);
-    white-space: nowrap;
+  #collapse::before {
+    left: 0;
+    right: auto;
+  }
+  .panel:not(.collapsed) #collapse::before {
+    -webkit-mask-image: var(--close-icon);
+    mask-image: var(--close-icon);
   }
   /* closed panel: a pill with logo and model (the menu symbol stays to open it) */
   .panel.collapsed {
     width: max-content;
   }
   .panel.collapsed .panel-head {
-    padding: 8px 14px 8px 12px;
-    gap: 12px;
+    padding-right: 16px;
   }
   .panel.collapsed .panel-head h1 > span {
     font-size: 0;
@@ -5623,7 +5621,7 @@ body.ens-mode .badge {
   }
   /* more room in the panel, the rhythm of the phone menu: 18 px sides, 13 px above and below each title */
   .panel-head {
-    padding: 10px 18px;
+    padding: 8px 18px; /* as in the pill: the menu / close button does not move */
   }
   .panel-body {
     padding: 12px 18px 13px;

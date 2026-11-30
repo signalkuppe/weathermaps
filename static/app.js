@@ -10401,24 +10401,29 @@
         ui.panel.classList.toggle("collapsed", collapsed);
       };
     } else if (!mobileMq.matches && animate && !reduceMotion.matches && collapsed !== was) {
-      // computers: the open panel is a full-height side panel sliding in from the left; closing, it slides out and
-      // the pill (logo and model) fades in where it was
-      const out = "translateX(calc(-100% - 16px))";
-      const ease = { easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
-      const a = ui.panel.animate(
-        { transform: collapsed ? ["none", out] : [out, "none"] },
-        { duration: collapsed ? 220 : 300, ...ease },
+      // computers: the pill grows into the panel (and the panel shrinks back into the pill) with a clip that keeps
+      // the round corners; the menu / close button stays where it is, under the pointer
+      const P = ui.panel;
+      P.classList.add("collapsed");
+      const small = P.getBoundingClientRect();
+      P.classList.remove("collapsed");
+      const big = P.getBoundingClientRect();
+      const clipSmall = `inset(0 ${big.width - small.width}px ${big.height - small.height}px 0 round 23px)`;
+      const clipBig = "inset(0 0 0 0 round 23px)";
+      const a = P.animate(
+        { clipPath: collapsed ? [clipBig, clipSmall] : [clipSmall, clipBig] },
+        { duration: collapsed ? 220 : 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
       );
-      ui.panel._anim = a;
+      // the content appears once there is room for it, and goes first when closing
+      body.animate(
+        { opacity: collapsed ? [1, 0] : [0, 0, 1] },
+        { duration: collapsed ? 120 : 320, easing: "ease-out" },
+      );
+      P._anim = a;
       a.onfinish = () => {
-        ui.panel._anim = null;
-        ui.panel._want = undefined;
-        ui.panel.classList.toggle("collapsed", collapsed);
-        if (collapsed)
-          ui.panel.animate(
-            { opacity: [0, 1], transform: ["translateY(-6px)", "none"] },
-            { duration: 180, ...ease },
-          );
+        P._anim = null;
+        P._want = undefined;
+        P.classList.toggle("collapsed", collapsed);
       };
     } else if (!animate || reduceMotion.matches || collapsed === was) {
       ui.panel._want = undefined;
