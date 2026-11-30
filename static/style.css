@@ -5626,6 +5626,10 @@ body.ens-mode .badge {
   .wm-mapbox-controls .mapboxgl-ctrl-group {
     display: none;
   }
+  /* no model in the bar: it is in the panel (and in the pill when the panel is closed) */
+  .badge .badge-m-model {
+    display: none;
+  }
   .fab-stack {
     position: absolute;
     z-index: 1001;
