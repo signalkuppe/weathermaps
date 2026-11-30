@@ -10401,19 +10401,20 @@
         ui.panel.classList.toggle("collapsed", collapsed);
       };
     } else if (!mobileMq.matches && animate && !reduceMotion.matches && collapsed !== was) {
-      // computers: the pill grows into the panel (and the panel shrinks back into the pill) with a clip that keeps
-      // the round corners; the menu / close button stays where it is, under the pointer
+      // computers: the pill grows into the panel (and the panel shrinks back into the pill): its box changes size,
+      // round corners and shadow included (a clip would cut the shadow off until the end); the menu / close button
+      // stays where it is, under the pointer
       const P = ui.panel;
       P.classList.add("collapsed");
       const small = P.getBoundingClientRect();
       P.classList.remove("collapsed");
       const big = P.getBoundingClientRect();
-      const clipSmall = `inset(0 ${big.width - small.width}px ${big.height - small.height}px 0 round 23px)`;
-      const clipBig = "inset(0 0 0 0 round 23px)";
-      const a = P.animate(
-        { clipPath: collapsed ? [clipBig, clipSmall] : [clipSmall, clipBig] },
-        { duration: collapsed ? 220 : 320, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
-      );
+      const box = (r) => ({ width: `${r.width}px`, height: `${r.height}px` });
+      P.style.overflow = "hidden";
+      const a = P.animate(collapsed ? [box(big), box(small)] : [box(small), box(big)], {
+        duration: collapsed ? 220 : 320,
+        easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+      });
       // the content appears once there is room for it, and goes first when closing
       body.animate(
         { opacity: collapsed ? [1, 0] : [0, 0, 1] },
@@ -10423,7 +10424,11 @@
       a.onfinish = () => {
         P._anim = null;
         P._want = undefined;
+        P.style.overflow = "";
         P.classList.toggle("collapsed", collapsed);
+      };
+      a.oncancel = () => {
+        P.style.overflow = "";
       };
     } else if (!animate || reduceMotion.matches || collapsed === was) {
       ui.panel._want = undefined;
