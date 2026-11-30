@@ -1106,9 +1106,11 @@
             "--logo-bottom",
             `${h + 16}px`,
           );
-          // the bar's height with the legend folded: pill radius and the round menu button next to it (style.css)
-          document.documentElement.style.setProperty("--bar-fold-h", `${h}px`);
         }
+        // phones: the bar is a pill, its radius half its height with the legend folded (measured only then, so the
+        // ends stay round while the legend opens); the content starts where the straight edges do (style.css)
+        if (mobileMq.matches && !ui.badge.classList.contains("legend-open") && ui.badge.offsetHeight)
+          document.documentElement.style.setProperty("--bar-radius", `${ui.badge.offsetHeight / 2}px`);
       }).observe(ui.badge);
   }
   setupLegendHandle();

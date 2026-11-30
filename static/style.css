@@ -5336,9 +5336,11 @@ body.ens-mode .badge {
      Date and slider evenly spaced under a compact legend handle */
   .badge {
     right: calc(var(--fab-gap) * 2 + var(--fab-w));
-    border-radius: calc(var(--bar-fold-h, 62px) / 2);
-    grid-template-rows: 0 20px 26px auto; /* the handle is out of the flow (the strip below) */
-    padding: 14px 18px 6px 22px; /* the handle sits in the top padding */
+    border-radius: var(--bar-radius, 34px);
+    grid-template-rows: 0 20px 26px auto; /* the handle is out of the flow (see below) */
+    /* the handle sits in the top padding; left and right, the content starts and ends where the rounded ends meet
+       the straight edges */
+    padding: 14px var(--bar-radius, 34px) 6px;
   }
   /* the legend handle, out of the row flow: a short grey bar at the top centre, in the bar's top padding; the
      invisible touch area around it is 24 px tall and as wide as the bar (tap, or swipe up / down, opens and closes
