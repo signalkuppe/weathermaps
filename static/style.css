@@ -5577,10 +5577,14 @@ body.ens-mode .badge {
   .badge.legend-open .legend {
     padding-bottom: 4px;
   }
+  /* the same corner radius open and closed: closed, the panel is exactly a pill (head 46 px tall, radius 23 px),
+     open it keeps those corners, so opening only grows it */
+  .panel {
+    border-radius: 23px;
+  }
   /* closed panel: a pill with logo and model (the menu symbol stays to open it) */
   .panel.collapsed {
     width: max-content;
-    border-radius: 999px;
   }
   .panel.collapsed .panel-head {
     padding: 8px 14px 8px 12px;
