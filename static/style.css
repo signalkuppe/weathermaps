@@ -5240,7 +5240,8 @@ body.ens-mode .badge {
    it) and closes back into it; its three lines turn into an X while the panel is open (app.js, setPanelCollapsed).
    Computers keep the side panel and the share button in the bar. */
 .fab-stack,
-.menu-title {
+.menu-title,
+.share-close-b {
   display: none;
 }
 @media (max-width: 600px),
@@ -5304,6 +5305,22 @@ body.ens-mode .badge {
   }
   #collapse {
     display: none;
+  }
+  /* share view: a round close button at the end of the buttons row, where the share button was */
+  .share-actions {
+    align-items: center;
+  }
+  .share-actions > .share-close-b {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 50%;
+    background: var(--panel-solid);
+    color: #fff;
   }
   /* the app name, at the top of the menu */
   .menu-title {

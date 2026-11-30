@@ -6663,7 +6663,10 @@
     });
     // start from the map as you are viewing it (same area and zoom): no device location
     shareRestore = null;
-    return liveStart();
+    const wasOpen = shareUi.dialog.open;
+    const started = liveStart();
+    if (!wasOpen) animateShare(true);
+    return started;
   }
 
   // on closing (X, Esc, after sharing) the map goes back to where it was, if you zoomed out in the dialog
@@ -6693,9 +6696,40 @@
     }
   }).observe(shareUi.canvas);
 
-  function closeShare() {
-    if (shareUi.dialog.open) shareUi.dialog.close(); // immediate close, without animation
+  /** Opening and closing animation of the share view: the head comes down from the top, tools and buttons up from
+   *  the bottom and the veil around the frame fades in (the reverse when closing). */
+  const shareParts = () =>
+    [
+      [shareUi.dialog.querySelector(".share-head"), "translateY(-100%)"],
+      [shareUi.dialog.querySelector(".share-tools"), "translateY(60px)"],
+      [shareUi.dialog.querySelector(".share-actions"), "translateY(100%)"],
+      [$("share-frame"), "none"],
+    ].filter(([el]) => el);
+  function animateShare(opening) {
+    if (reduceMotion.matches) return Promise.resolve();
+    const timing = {
+      duration: opening ? 280 : 200,
+      easing: opening ? "cubic-bezier(0.2, 0.8, 0.2, 1)" : "cubic-bezier(0.4, 0, 1, 1)",
+    };
+    return Promise.all(
+      shareParts().map(([el, from]) => {
+        const frames = [
+          { transform: from, opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ];
+        return el.animate(opening ? frames : frames.reverse(), timing).finished.catch(() => {});
+      }),
+    );
   }
+  let shareClosing = false;
+  async function closeShare() {
+    if (!shareUi.dialog.open || shareClosing) return;
+    shareClosing = true;
+    await animateShare(false);
+    shareClosing = false;
+    if (shareUi.dialog.open) shareUi.dialog.close();
+  }
+  $("share-close-b").addEventListener("click", closeShare);
 
   // +/− (desktop): zoom of the map under the frame
   shareUi.zoomIn.addEventListener("click", () =>
