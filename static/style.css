@@ -5588,14 +5588,26 @@ body.ens-mode .badge {
      pointer is already on the button that closes; the menu symbol turns into an X while the panel is open */
   .panel-head .head-actions {
     order: -1;
-    margin-right: 10px;
+    margin-right: 8px;
   }
   .panel-head {
     justify-content: flex-start;
   }
+  /* a larger menu symbol (20 px), its button as wide as the symbol, close to the logo */
+  #collapse {
+    width: 20px;
+    min-width: 20px;
+  }
   #collapse::before {
     left: 0;
     right: auto;
+    width: 20px;
+    height: 20px;
+    margin-top: -10px;
+  }
+  /* wider open panel: model and field names are not cut in their menus */
+  .panel:not(.collapsed) {
+    width: 340px;
   }
   .panel:not(.collapsed) #collapse::before {
     -webkit-mask-image: var(--close-icon);
