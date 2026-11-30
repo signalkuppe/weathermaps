@@ -555,8 +555,8 @@ body.share-live .ens-empty {
   /* open section as wide as the panel, edge to edge (negative margins = panel padding): the sticky title band
      does not start glued to the arrow; the line above stays as wide as those of the other sections */
   .panel-body > details[open] {
-    padding: 0 12px;
-    margin-inline: -12px;
+    padding: 0 var(--pp, 12px);
+    margin-inline: calc(-1 * var(--pp, 12px));
     border-top: 0;
   }
   .panel-body > details[open] > summary {
@@ -568,8 +568,8 @@ body.share-live .ens-empty {
       linear-gradient(var(--line), var(--line)) top / 100% 1px no-repeat,
       var(--panel-solid); /* line above */
     box-shadow:
-      -12px 0 var(--panel-solid),
-      12px 0 var(--panel-solid);
+      calc(-1 * var(--pp, 12px)) 0 var(--panel-solid),
+      var(--pp, 12px) 0 var(--panel-solid);
   }
   .panel-body > details.models[open] > summary {
     background: var(--panel-solid);
@@ -577,8 +577,8 @@ body.share-live .ens-empty {
   /* shadow under the title when the section has scrolled, fade at the bottom when there is more below (app.js) */
   .panel-body > details[open].more-above > summary {
     box-shadow:
-      -12px 0 var(--panel-solid),
-      12px 0 var(--panel-solid),
+      calc(-1 * var(--pp, 12px)) 0 var(--panel-solid),
+      var(--pp, 12px) 0 var(--panel-solid),
       0 6px 8px -6px rgba(0, 0, 0, 0.25);
   }
   .panel-body > details[open].more-below::after {
@@ -590,7 +590,7 @@ body.share-live .ens-empty {
     bottom: -16px; /* down to the edge: sticky stops at the section's padding-bottom (16px) */
     display: block;
     height: 56px;
-    margin: -56px -12px 0;
+    margin: -56px calc(-1 * var(--pp, 12px)) 0;
     background: linear-gradient(
       to bottom,
       transparent,
@@ -613,8 +613,8 @@ body.share-live .ens-empty {
     padding: 6px 0 8px;
     background: var(--panel-solid);
     box-shadow:
-      -12px 0 var(--panel-solid),
-      12px 0 var(--panel-solid);
+      calc(-1 * var(--pp, 12px)) 0 var(--panel-solid),
+      var(--pp, 12px) 0 var(--panel-solid);
   }
   .panel-body > details[open] > .places-tools + .folders,
   .panel-body > details[open] > .places-tools + .folders:empty + .points {
@@ -623,13 +623,13 @@ body.share-live .ens-empty {
   /* the shadow when scrolled goes under the search row, not under the title */
   .panel-body > details#points-box[open].more-above > summary {
     box-shadow:
-      -12px 0 var(--panel-solid),
-      12px 0 var(--panel-solid);
+      calc(-1 * var(--pp, 12px)) 0 var(--panel-solid),
+      var(--pp, 12px) 0 var(--panel-solid);
   }
   .panel-body > details#points-box[open].more-above > .places-tools {
     box-shadow:
-      -12px 0 var(--panel-solid),
-      12px 0 var(--panel-solid),
+      calc(-1 * var(--pp, 12px)) 0 var(--panel-solid),
+      var(--pp, 12px) 0 var(--panel-solid),
       0 6px 8px -6px rgba(0, 0, 0, 0.25);
   }
 }
@@ -5310,9 +5310,28 @@ body.ens-mode .badge {
     display: flex;
     align-items: center;
     gap: 6px;
-    margin: 2px 0 4px;
-    font-size: 15px;
+    margin: 2px 0 6px;
+    font-size: 16px;
     font-weight: 650;
+  }
+  /* more room in the menu card: wider side padding (--pp, used by the edge-to-edge sticky titles above), taller
+     section titles and rows further apart */
+  .panel-body {
+    --pp: 18px;
+    padding: 16px var(--pp) 16px;
+    gap: 10px;
+  }
+  .panel-body .points-box summary {
+    padding-block: 13px;
+  }
+  .panel-body > details[open] > summary {
+    padding: 14px 0 13px;
+  }
+  .panel-body > details[open] > .places-tools {
+    top: 43px; /* under the taller sticky title (14 + 16 + 13) */
+  }
+  .panel-body .models-body {
+    gap: 12px;
   }
   /* the menu: a card above the vertical pill, growing out of its menu button (transform-origin) */
   .panel-body {
