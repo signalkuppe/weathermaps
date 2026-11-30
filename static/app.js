@@ -10487,6 +10487,27 @@
     setPanelCollapsed(!panelCollapsed()),
   );
   ui.fab.addEventListener("click", () => setPanelCollapsed(!panelCollapsed()));
+  // Esc closes the panel, but one thing at a time: an open model / field menu, window, popup, search results or
+  // map menu closes first (by its own handler) and the next Esc closes the panel. Capture phase: the state is read
+  // before those handlers close what was open
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || panelCollapsed()) return;
+      const busy =
+        document.querySelector(
+          ".mm-pop:not([hidden]), dialog[open], .pt-pop:not([hidden]), #model-info:not([hidden])",
+        ) ||
+        !ui.placeResults.hidden ||
+        document.body.classList.contains("map-menu-open") ||
+        document.body.classList.contains("share-live");
+      if (busy) return;
+      if (e.target.closest?.("input, textarea") && e.target.value) return; // the search field is cleared first
+      setPanelCollapsed(true);
+      (mobileMq.matches ? ui.fab : ui.collapse).focus({ preventScroll: true });
+    },
+    true,
+  );
   // the share button leaves the bottom bar and goes into the vertical pill of map commands: above the menu button
   // on phones, under the zoom buttons on computers
   ui.fab.before($("share"));
