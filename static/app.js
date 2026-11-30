@@ -2422,25 +2422,6 @@
     updateModeSelection();
   }
 
-  // phones: the legend handle is a thin strip with the current colour scale along the top of the bar
-  // (style.css); its gradient is rebuilt from the legend's colour cells whenever the legend changes
-  function legendStrip() {
-    const cells = [...ui.legend.querySelectorAll("li > i")];
-    const n = cells.length;
-    const stops = cells.flatMap((el, i) => {
-      const bg = el.style.background || "";
-      const a = ((i / n) * 100).toFixed(2),
-        b = (((i + 1) / n) * 100).toFixed(2);
-      const g = bg.match(/linear-gradient\(to right, ([^,]+(?:\([^)]*\))?), ([^,]+(?:\([^)]*\))?)\)/);
-      return g ? [`${g[1]} ${a}%`, `${g[2]} ${b}%`] : bg ? [`${bg} ${a}%`, `${bg} ${b}%`] : [];
-    });
-    ui.badge.style.setProperty(
-      "--legend-strip",
-      stops.length ? `linear-gradient(to right, ${stops.join(", ")})` : "none",
-    );
-  }
-  new MutationObserver(legendStrip).observe(ui.legend, { childList: true });
-
   function renderLegend() {
     ui.legend.hidden = state.extra === "vis"; // natural colours: nothing to explain
     if (state.extra === "vis") {

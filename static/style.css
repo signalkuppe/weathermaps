@@ -5333,25 +5333,16 @@ body.ens-mode .badge {
     transform-origin: calc(100% - var(--fab-w) / 2) calc(100% + 10px + var(--fab-stack-h) - var(--fab-w) / 2);
   }
   /* bottom: the bar as a pill, no play (the slider moves the steps), clear of the vertical pill on its right.
-     Date and slider evenly spaced under the colour strip that opens the legend */
+     Date and slider evenly spaced under a compact legend handle */
   .badge {
     right: calc(var(--fab-gap) * 2 + var(--fab-w));
     border-radius: calc(var(--bar-fold-h, 62px) / 2);
     grid-template-rows: 0 20px 26px auto; /* the handle is out of the flow (the strip below) */
-    padding: 10px 18px 8px 22px; /* under the coloured top edge (4 px), the same room above and below */
+    padding: 14px 18px 6px 22px; /* the handle sits in the top padding */
   }
-  /* the bar's top edge is a band with the field's colour scale (a background layer, so it follows the rounded
-     ends); the legend handle, invisible, covers the top 24 px of the bar: tap it, or swipe up / down on it, to open
-     and close the legend */
-  .badge {
-    background:
-      var(--legend-strip, none) top / 100% 4px no-repeat border-box,
-      var(--panel);
-  }
-  .badge:has(> .legend[hidden]),
-  .badge:has(> .legend:empty) {
-    background: var(--panel);
-  }
+  /* the legend handle, out of the row flow: a short grey bar at the top centre, in the bar's top padding; the
+     invisible touch area around it is 24 px tall and as wide as the bar (tap, or swipe up / down, opens and closes
+     the legend) */
   .badge > .legend-handle {
     position: absolute;
     grid-area: auto; /* with a grid area its box would be that cell, not the bar */
@@ -5360,9 +5351,10 @@ body.ens-mode .badge {
     right: 0;
     height: 24px;
     margin: 0;
+    align-items: flex-start;
   }
   .badge > .legend-handle span {
-    display: none;
+    margin-top: 5px;
   }
   body:not(.radar-mode) .badge-m-time,
   body.radar-mode .badge-radar-text {
