@@ -10380,6 +10380,7 @@
     ui.panel._want = collapsed;
     const from = body._anim ? body.getBoundingClientRect().height : was ? 0 : null;
     body._anim?.cancel();
+    ui.panel._anim?.cancel();
     ui.panel.classList.remove("collapsed"); // measured open; closed again at the end of the closing animation
     const open = body.getBoundingClientRect().height;
     ui.fab.setAttribute("aria-expanded", String(!collapsed));
@@ -10398,6 +10399,26 @@
         body._anim = null;
         ui.panel._want = undefined;
         ui.panel.classList.toggle("collapsed", collapsed);
+      };
+    } else if (!mobileMq.matches && animate && !reduceMotion.matches && collapsed !== was) {
+      // computers: the open panel is a full-height side panel sliding in from the left; closing, it slides out and
+      // the pill (logo and model) fades in where it was
+      const out = "translateX(calc(-100% - 16px))";
+      const ease = { easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
+      const a = ui.panel.animate(
+        { transform: collapsed ? ["none", out] : [out, "none"] },
+        { duration: collapsed ? 220 : 300, ...ease },
+      );
+      ui.panel._anim = a;
+      a.onfinish = () => {
+        ui.panel._anim = null;
+        ui.panel._want = undefined;
+        ui.panel.classList.toggle("collapsed", collapsed);
+        if (collapsed)
+          ui.panel.animate(
+            { opacity: [0, 1], transform: ["translateY(-6px)", "none"] },
+            { duration: 180, ...ease },
+          );
       };
     } else if (!animate || reduceMotion.matches || collapsed === was) {
       ui.panel._want = undefined;

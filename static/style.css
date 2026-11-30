@@ -5577,10 +5577,30 @@ body.ens-mode .badge {
   .badge.legend-open .legend {
     padding-bottom: 4px;
   }
-  /* the same corner radius open and closed: closed, the panel is exactly a pill (head 46 px tall, radius 23 px),
-     open it keeps those corners, so opening only grows it */
+  /* the same corner radius open and closed: closed, the panel is exactly a pill (head 46 px tall, radius 23 px).
+     Open, it is a side panel the whole height of the window, sliding in from the left (app.js, setPanelCollapsed),
+     with logo, app name and model in its head */
   .panel {
     border-radius: 23px;
+  }
+  .panel:not(.collapsed) {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 320px;
+    max-height: none;
+  }
+  .panel:not(.collapsed) .panel-body {
+    flex: 1;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .panel:not(.collapsed) .head-model {
+    display: inline;
+    margin-left: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
   }
   /* closed panel: a pill with logo and model (the menu symbol stays to open it) */
   .panel.collapsed {
