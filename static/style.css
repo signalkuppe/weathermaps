@@ -5371,6 +5371,15 @@ body.ens-mode .badge {
   body:not(.radar-mode) .badge > #m-play {
     display: none;
   }
+  /* smaller slider knobs in the bar (the touch area stays as tall as the row) */
+  .badge .wm-range::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+  }
+  .badge .interval-step {
+    --interval-thumb-size: 20px;
+  }
   /* open legend: the last threshold, centred on the end of the colour bar, is not cut by the rounded edge, and the
      numbers keep some room from the bottom edge */
   .badge.legend-open .legend {
