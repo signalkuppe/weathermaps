@@ -10384,6 +10384,7 @@
     ui.panel.classList.remove("collapsed"); // measured open; closed again at the end of the closing animation
     const open = body.getBoundingClientRect().height;
     ui.fab.setAttribute("aria-expanded", String(!collapsed));
+    ui.collapse.classList.toggle("is-open", !collapsed); // its bars cross into an X right away (style.css)
     ui.fab.setAttribute("aria-label", collapsed ? "Apri il menu" : "Chiudi il menu");
     if (mobileMq.matches && animate && !reduceMotion.matches && collapsed !== was) {
       // phones: the menu grows out of the round button and goes back into it (transform-origin in style.css)
@@ -10475,7 +10476,6 @@
         body.style.overflow = "";
       };
     }
-    ui.collapse.textContent = collapsed ? "+" : "−";
     ui.collapse.setAttribute(
       "aria-label",
       collapsed ? "Apri pannello" : "Riduci pannello",
