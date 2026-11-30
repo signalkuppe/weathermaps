@@ -4016,12 +4016,14 @@
   }
   const isoLines = L.layerGroup().addTo(map);
   // line thickness: a little thinner on phones (small screen, the lines covered the colours), a little thicker in
-  // the shared image (seen enlarged, they looked thin). Not on the synoptic charts: their white isobars and isohypses
-  // are already bold and dense, and on a phone (the frame is enlarged ~3× into the image) the boost made them fat.
-  // Re-applied after every drawing of the lines, so a change of field picks the right thickness.
+  // the shared image on computers (there the image is about as big as the screen and they looked thin). Not on
+  // phones: the frame is enlarged ~3× into the image, so the lines already grow with it, and the boost (1.3 instead
+  // of 0.75) made them visibly fatten as the share view opened. Not on the synoptic charts either: their white
+  // isobars and isohypses are already bold and dense. Re-applied after every drawing of the lines, so a change of
+  // field picks the right thickness.
   let isoSharing = false;
   function isoWeights() {
-    const k = isoSharing && !synoptic() ? 1.3 : mobileMq.matches ? 0.75 : 1;
+    const k = mobileMq.matches ? 0.75 : isoSharing && !synoptic() ? 1.3 : 1;
     isoLines.eachLayer((l) => {
       if (l._wmWeight) l.setStyle({ weight: l._wmWeight * k });
     });
