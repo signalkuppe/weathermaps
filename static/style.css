@@ -2932,7 +2932,7 @@ body.radar-mode .badge .extra-close {
 /* the legend stays folded until it is asked for with the handle at the top centre of the box (tap or swipe up);
    it unfolds with the box growing along (max-height and padding animated, not display) */
 .badge .legend {
-  max-height: 120px;
+  max-height: 80px; /* a little above the tallest legend (~55 px): closing starts right away */
   overflow: hidden;
   transition:
     max-height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
@@ -5273,6 +5273,9 @@ body.ens-mode .badge {
 @media (max-width: 600px),
   (orientation: portrait) and (pointer: coarse) and (max-width: 1100px) {
   :root {
+    /* the bar's pill radius: half its height with the legend folded, 14 + 20 + 26 + 6 + 2 (border) = 68 px. Fixed
+       in CSS, not measured: measuring while the legend folds made the corners jump */
+    --bar-radius: 34px;
     --fab-w: 52px; /* width of the vertical pill and height of each of its two buttons */
     --fab-gap: 8px;
     --fab-stack-h: calc(2 * var(--fab-w) + 1px); /* two buttons and the line between them */
@@ -5542,7 +5545,8 @@ body.ens-mode .badge {
   (min-width: 601px) and (orientation: landscape),
   (min-width: 601px) and (not (pointer: coarse)) {
   .badge {
-    border-radius: var(--bar-radius, 36px);
+    /* half the height with the legend folded: 10 + 24 + 28 + 10 + 2 (border) = 74 px */
+    border-radius: 37px;
     grid-template-rows: 0 24px 28px auto; /* the handle is out of the flow (see below) */
     padding: 10px 26px 10px 12px;
   }

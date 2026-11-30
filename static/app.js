@@ -1107,10 +1107,7 @@
             `${h + 16}px`,
           );
         }
-        // the bar is a pill, its radius half its height with the legend folded (measured only then, so the ends
-        // stay round while the legend opens); on phones the content starts where the straight edges do (style.css)
-        if (!ui.badge.classList.contains("legend-open") && ui.badge.offsetHeight)
-          document.documentElement.style.setProperty("--bar-radius", `${ui.badge.offsetHeight / 2}px`);
+
       }).observe(ui.badge);
   }
   setupLegendHandle();
