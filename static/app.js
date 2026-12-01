@@ -3252,6 +3252,11 @@
     ens: "Ensemble",
   };
   const hasEnsemble = () => !!meta && meta.models.some((m) => meta.ensemble?.[m.id]);
+  /** Name of the extra layer on screen for the pill at the top (null: the model's map) */
+  const extraHeadName = () =>
+    state.extra === "none"
+      ? null
+      : { sat: "Satellite infrarosso", vis: "Satellite visibile" }[state.extra] || EXTRA_NAMES[state.extra];
   /** Ensemble mode: the chosen model's spaghetti if it has one, otherwise the first model with an ensemble. */
   const ensembleModel = () =>
     meta.ensemble?.[state.model]
@@ -3302,6 +3307,9 @@
     document.body.classList.toggle("radar-mode", !!cfg);
     // any extra layer (radar, satellite, soundings, ensemble): on mobile no model next to the name (style.css)
     document.body.classList.toggle("extra-mode", state.extra !== "none");
+    // the pill at the top names the layer instead of the model (the model's text comes back with the next drawing)
+    if (extraHeadName()) $("head-model").textContent = extraHeadName();
+    else if (state.run) $("head-model").textContent = `${shortLabel(state.model)} ${cycle(state.run)}`;
     applyNoData(); // the model's "not available" (grey map, notice) only without an extra layer
     if (glImgs.has("wm-model")) glPut("wm-model", { visible: !cfg && !snd && !ens }); // the model colours disappear in Mapbox too
     $("extra-name").textContent = cfg?.name || "";
@@ -4317,7 +4325,7 @@
         `<b class="badge-d">${modelLabel()}</b><span class="badge-run badge-d">${what === "nessun dato" ? "nessun dato" : "grandezza non disponibile"}</span>` +
         `<span class="badge-m badge-m-time"><b>${what}</b></span>` +
         `<span class="badge-m badge-m-model">${shortLabel(state.model)}</span>`;
-      $("head-model").textContent = shortLabel(state.model);
+      $("head-model").textContent = extraHeadName() || shortLabel(state.model);
       return;
     }
     const runText = `<strong>${state.run.slice(8, 10)}z</strong> ${state.run.slice(6, 8)}/${state.run.slice(4, 6)}`;
@@ -4346,7 +4354,7 @@
       `<span class="badge-m badge-m-time"><b>${mobileTime}</b>${mobileRange}</span>` +
       `<span class="badge-m badge-m-model">${shortLabel(state.model)} ${cycle(state.run)}</span>`;
     // mobile: model and run next to the name in the panel head (in the bar they no longer fit next to the dates)
-    $("head-model").textContent = `${shortLabel(state.model)} ${cycle(state.run)}`;
+    $("head-model").textContent = extraHeadName() || `${shortLabel(state.model)} ${cycle(state.run)}`;
     const mStep = $("m-step"); // bar slider on mobile, aligned with the panel's
     mStep.max = slideSteps().length - 1;
     mStep.value = slideSteps().indexOf(s);

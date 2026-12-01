@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc26
+
+- Livelli extra: la pillola in alto mostra il nome del livello acceso (Radar, Satellite infrarosso, Satellite visibile, Radiosondaggi, Ensemble) invece di restare vuota, sul telefono e sul computer.
+
 ## v1.0.0-rc25
 
 - Barra in basso: chiudendo la legenda gli angoli non scattano più, sul telefono e sul computer; la chiusura parte subito.

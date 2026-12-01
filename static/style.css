@@ -4693,10 +4693,6 @@ body.ens-mode .badge {
     color: var(--muted);
     white-space: nowrap;
   }
-  /* extra layers: the map is not the model's */
-  body.extra-mode .head-model {
-    display: none;
-  }
 }
 /* snow hatching on the precipitation maps: the sample next to the legend title */
 .legend .lg-snow {
