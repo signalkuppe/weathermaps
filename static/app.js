@@ -62,7 +62,6 @@
     panel: $("panel"),
     collapse: $("collapse"),
     fab: $("fab"), // phones: round menu button next to the bottom bar
-    appReload: $("app-reload"),
     badge: $("badge"),
     badgeText: $("badge-text"),
     mPlay: $("m-play"),
@@ -10887,14 +10886,12 @@
   }
   landscapeMq.addEventListener("change", applyLandscape);
 
-  // ---------- Home Screen app: there is no browser bar, so no reload and no "pull down to
-  // refresh". A button next to the panel's one reloads the page (new runs and steps).
+  // ---------- Home Screen app: there is no browser bar, so no reload and no "pull down to refresh": new runs and
+  // steps are loaded when the app comes back (below) and by the periodic check.
   const standalone =
     window.matchMedia?.("(display-mode: standalone)").matches ||
     navigator.standalone === true;
   if (standalone) {
-    ui.appReload.hidden = false;
-    ui.appReload.addEventListener("click", () => location.reload());
     // when reopening the app iOS shows the page kept in memory, with the runs of that time. Instead of reloading it
     // all (splash screen again), the map stays blurred under "Controllo gli aggiornamenti": new runs and steps are
     // loaded in place; only a new version of the app reloads the page. Not if a dialog is open (sharing, place

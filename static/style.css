@@ -1462,22 +1462,6 @@ body.range-mode .stepper .interval-step {
 .icon-btn svg {
   display: block;
 }
-/* app reload (Home Screen app): no box, like the menu icon next to it: the bare icon in the muted colour, blue on
-   hover, as wide as the icon (the 44px touch area of .head-actions .icon-btn::after stays) */
-#app-reload {
-  min-width: 16px;
-  width: 16px;
-  border-color: transparent;
-  background: none;
-  color: var(--muted);
-  transition: color 0.15s;
-}
-@media (hover: hover) {
-  #app-reload:hover {
-    border-color: transparent;
-    color: var(--accent);
-  }
-}
 /* Home Screen app in portrait: the map goes under the clock and iOS puts a dark fade on top of it that
    overlaps map and panel; in its place a solid band in the page colour (0 tall in the browser) */
 .status-bar-bg {
@@ -5322,11 +5306,8 @@ body.ens-mode .badge {
     font-weight: 600;
     color: var(--fg);
   }
-  .head-actions:not(:has(#app-reload:not([hidden]))) {
-    display: none;
-  }
   .head-actions {
-    margin-left: 10px;
+    display: none; /* only the menu button was there, and on phones the menu opens from the round button */
   }
   #collapse {
     display: none;
