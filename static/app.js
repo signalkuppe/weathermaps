@@ -6953,6 +6953,21 @@
       if (!r.ok) throw new Error(r.statusText);
       return r.json();
     }
+    try {
+      return await ensembleFromFiles(model, lat, lon);
+    } catch (e) {
+      // the page may be older than the site: a newer run was published meanwhile and the files of the run it knows
+      // are gone. Read meta.json again and retry with the run now published
+      const fresh = await fetch(`data/meta.json?t=${Date.now()}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null);
+      const now = fresh?.ensemble?.[model];
+      if (!now || now.run === meta.ensemble?.[model]?.run) throw e;
+      meta.ensemble = fresh.ensemble;
+      return ensembleFromFiles(model, lat, lon);
+    }
+  }
+  async function ensembleFromFiles(model, lat, lon) {
     const { run, grid, op_grid: opGrid } = meta.ensemble[model];
     const pointFile = (g) => {
       const iy = Math.min(

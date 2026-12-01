@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc27
+
+- Spaghi (ensemble): se la pagina era aperta da prima dell'ultimo aggiornamento, il grafico di una località non dice più "ensemble non disponibile per questo punto": ricarica i dati della corsa nuova e la mostra.
+
 ## v1.0.0-rc26
 
 - Livelli extra: la pillola in alto mostra il nome del livello acceso (Radar, Satellite infrarosso, Satellite visibile, Radiosondaggi, Ensemble) invece di restare vuota, sul telefono e sul computer.
