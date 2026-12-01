@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc29
+
+- Carte a 500 hPa: passando a un'altra grandezza la linea del tempo ripartisce dal primo passo invece di restare oltre la fine delle altre mappe. Dalle altre grandezze alla 500 hPa l'ora mostrata resta quella.
+
 ## v1.0.0-rc28
 
 - App dalla schermata Home: tolto il bottone per ricaricare. Corse e passi nuovi arrivano da soli quando riapri l'app e con il controllo periodico.

@@ -10266,7 +10266,8 @@
     ui.varSel.dispatchEvent(new Event("change"));
   }
   ui.varSel.addEventListener("change", () => {
-    if (!synoptic()) lastLocalVar = state.var;
+    const wasSynoptic = synoptic();
+    if (!wasSynoptic) lastLocalVar = state.var;
     togglePlay(false);
     if (state.extra !== "none") setExtra("none");
     state.var = ui.varSel.value;
@@ -10275,6 +10276,15 @@
     setupModes();
     setupRuns();
     setupSteps();
+    // from a 500 hPa chart (up to 384h) to any other field: the timeline restarts from the first step, like «.
+    // The other way round the time shown is kept.
+    if (wasSynoptic && !synoptic()) {
+      const first = edgeStep(false);
+      if (first != null) {
+        setStepKeepingInterval(first);
+        ui.step.value = slideSteps().indexOf(state.step);
+      }
+    }
     saveSettings();
     update();
   });
