@@ -193,7 +193,7 @@ body.is-starting > :not(.startup-loader):not(script) {
   gap: 10px;
   padding: 18px 22px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   background: var(--surface-solid);
   box-shadow: var(--shadow);
   color: var(--fg);
@@ -236,7 +236,7 @@ body.is-starting > :not(.startup-loader):not(script) {
   flex-direction: column;
   background: var(--surface-glass);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow);
 }
 .panel-head {
@@ -308,7 +308,7 @@ body.is-starting > :not(.startup-loader):not(script) {
 }
 @media (hover: hover) {
   .share-btn:hover {
-    background: rgba(127, 127, 127, 0.15);
+    background: var(--hover);
   }
 }
 .share-btn:disabled {
@@ -359,7 +359,7 @@ body.is-starting > :not(.startup-loader):not(script) {
   margin-top: 4px;
   padding: 6px 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--accent);
   color: #fff;
   font: inherit;
@@ -428,7 +428,7 @@ body.share-live .ens-empty {
 }
 @media (hover: hover) {
   .share-x:hover {
-    background: rgba(127, 127, 127, 0.15);
+    background: var(--hover);
   }
 }
 /* the view takes all the free space; the canvas has the same size (see layoutView in app.js) */
@@ -486,7 +486,7 @@ body.share-live .ens-empty {
   flex: none;
   width: 34px;
   height: 20px;
-  border-radius: 10px;
+  border-radius: var(--r-full);
   background: var(--line);
   cursor: pointer;
   transition: background var(--dur-fast);
@@ -500,7 +500,7 @@ body.share-live .ens-empty {
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast);
 }
 .share-switch input:checked {
@@ -724,7 +724,7 @@ body.share-live .ens-empty {
   flex: none;
   width: 34px;
   height: 20px;
-  border-radius: 10px;
+  border-radius: var(--r-full);
   background: var(--line);
   cursor: pointer;
   transition: background var(--dur-fast);
@@ -738,7 +738,7 @@ body.share-live .ens-empty {
   height: 16px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
   transition: transform var(--dur-fast);
 }
 .row.check input:checked {
@@ -760,7 +760,7 @@ select {
   color: var(--fg);
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   padding: 4px 6px;
 }
 input[type="range"] {
@@ -944,17 +944,17 @@ input[type="range"] {
   }
   .rich-select option {
     padding: 6px 8px;
-    border-radius: 6px;
+    border-radius: var(--r-md);
     font-size: var(--fs-base);
     cursor: pointer;
   }
   .rich-select option:focus-visible {
-    background: rgba(127, 127, 127, 0.14);
+    background: var(--hover);
     outline: none;
   }
   @media (hover: hover) {
     .rich-select option:hover {
-      background: rgba(127, 127, 127, 0.14);
+      background: var(--hover);
       outline: none;
     }
   }
@@ -971,7 +971,7 @@ input[type="range"] {
 .seg {
   display: flex;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   overflow: hidden;
 }
 .seg button {
@@ -990,13 +990,13 @@ input[type="range"] {
 /* corners of the end buttons like the container (6px minus the border), so the blue selection border
    follows the curve instead of being cut */
 .seg button:first-child {
-  border-radius: 5px 0 0 5px;
+  border-radius: calc(var(--r-md) - 1px) 0 0 calc(var(--r-md) - 1px);
 }
 .seg button:last-child {
-  border-radius: 0 5px 5px 0;
+  border-radius: 0 calc(var(--r-md) - 1px) calc(var(--r-md) - 1px) 0;
 }
 .seg button:only-child {
-  border-radius: 5px;
+  border-radius: var(--r-md);
 }
 /* selection: blue border and text with a light veil (the inner border does not shift the layout) */
 .seg button[aria-pressed="true"] {
@@ -1034,7 +1034,7 @@ input[type="range"] {
 .run-late {
   margin-top: 4px;
   padding: 4px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, #f08c00 16%, transparent);
   color: color-mix(in srgb, #f08c00 70%, var(--fg));
   font-size: var(--fs-sm);
@@ -1081,7 +1081,7 @@ input[type="range"] {
   font-weight: 650;
   padding: 3px 8px;
   border: 1px solid var(--accent); /* blue like its info box (.run-live) */
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--accent);
   cursor: pointer;
@@ -1303,7 +1303,7 @@ body.field-loading .badge::after {
   border-radius: 50%;
   background: #fff;
   border: 3px solid var(--accent);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.12s;
 }
 .wm-range::-moz-range-thumb {
@@ -1312,7 +1312,7 @@ body.field-loading .badge::after {
   border-radius: 50%;
   background: #fff;
   border: 3px solid var(--accent);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
 }
 .wm-range:active::-webkit-slider-thumb {
   transform: scale(1.12);
@@ -1403,7 +1403,7 @@ body.range-mode .stepper .interval-step {
   border: 3px solid var(--accent);
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.12s;
 }
 .interval-step .range-slider__thumb[data-active] {
@@ -1458,7 +1458,7 @@ body.range-mode .stepper .interval-step {
   min-width: 30px;
   height: 28px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
   cursor: pointer;
@@ -1610,7 +1610,7 @@ body.radar-mode .badge-radar {
   align-items: flex-start;
   gap: 10px;
   padding: 12px 16px;
-  border-radius: 10px;
+  border-radius: var(--r-lg);
   background: var(--surface-solid);
   color: var(--fg);
   box-shadow: var(--shadow);
@@ -1697,7 +1697,7 @@ body.radar-mode .badge-radar .badge-btn {
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--accent);
   cursor: pointer;
@@ -1784,7 +1784,7 @@ body.radar-mode .badge-radar .badge-btn {
   align-items: center;
   gap: 7px;
   padding: 6px 14px 6px 11px;
-  border-radius: 6px; /* like the other buttons of the panel */
+  border-radius: var(--r-md); /* like the other buttons of the panel */
   background: #ffc439; /* PayPal's "Donate" button colours */
   color: #111;
   font-size: var(--fs-md);
@@ -1941,7 +1941,7 @@ body.radar-mode .badge-radar .badge-btn {
   background: var(--surface-glass);
   color: var(--fg);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   box-shadow: var(--shadow);
   padding: 3px 7px;
   font-size: var(--fs-sm);
@@ -2041,7 +2041,7 @@ body.radar-mode .badge-radar .badge-btn {
   font:
     700 12px/1 system-ui,
     sans-serif;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--shadow-sm);
   flex: none;
 }
 .pt .pt-val {
@@ -2229,7 +2229,7 @@ body.radar-mode .badge-radar .badge-btn {
   font: inherit;
   font-size: var(--fs-md);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
 }
@@ -2270,16 +2270,16 @@ body.radar-mode .badge-radar .badge-btn {
 .place-results li {
   display: grid;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   cursor: pointer;
 }
 .place-results li:focus-visible {
-  background: rgba(127, 127, 127, 0.14);
+  background: var(--hover);
   outline: none;
 }
 @media (hover: hover) {
   .place-results li:hover {
-    background: rgba(127, 127, 127, 0.14);
+    background: var(--hover);
     outline: none;
   }
 }
@@ -2302,7 +2302,7 @@ body.radar-mode .badge-radar .badge-btn {
   font: inherit;
   font-size: var(--fs-sm);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--accent);
   cursor: pointer;
@@ -2340,7 +2340,7 @@ body.radar-mode .badge-radar .badge-btn {
   gap: 8px;
   min-height: 24px;
   padding: 2px 4px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   color: var(--fg);
   font-size: var(--fs-md);
 }
@@ -2353,7 +2353,7 @@ body.radar-mode .badge-radar .badge-btn {
 }
 @media (hover: hover) {
   .folder-row[role="button"]:hover {
-    background: rgba(127, 127, 127, 0.12);
+    background: var(--hover);
   }
 }
 .folder-row .folder-name {
@@ -2377,7 +2377,7 @@ body.radar-mode .badge-radar .badge-btn {
   font: inherit;
   font-size: var(--fs-md);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
 }
@@ -2395,7 +2395,7 @@ body.radar-mode .badge-radar .badge-btn {
   min-height: 24px;
   padding: 2px 4px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--muted); /* discreet: a secondary action at the end of the list */
   font: inherit;
@@ -2449,7 +2449,7 @@ body.radar-mode .badge-radar .badge-btn {
   margin-top: 6px;
   padding: 5px 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
@@ -2464,7 +2464,7 @@ body.radar-mode .badge-radar .badge-btn {
   margin: -4px -2px 0 0;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--muted);
   cursor: pointer;
@@ -2472,7 +2472,7 @@ body.radar-mode .badge-radar .badge-btn {
 @media (hover: hover) {
   .places-export-close:hover {
     color: var(--fg);
-    background: rgba(127, 127, 127, 0.15);
+    background: var(--hover);
   }
 }
 /* confirmation of an import */
@@ -2566,7 +2566,7 @@ body.radar-mode .badge-radar .badge-btn {
   margin: -2px 0; /* taller than the row content: the row stays 24px, as at the top level (no jump on opening) */
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--accent);
   cursor: pointer;
@@ -2585,7 +2585,7 @@ body.radar-mode .badge-radar .badge-btn {
   height: 24px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: none;
   color: #c2410c;
   font: inherit;
@@ -2642,7 +2642,7 @@ body.radar-mode .badge-radar .badge-btn {
   font: inherit;
   font-size: var(--fs-md);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
 }
@@ -2651,7 +2651,7 @@ body.radar-mode .badge-radar .badge-btn {
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: none;
   color: #c2410c;
   font-size: var(--fs-md);
@@ -2668,12 +2668,12 @@ body.radar-mode .badge-radar .badge-btn {
   align-items: center;
   gap: 8px;
   padding: 2px 4px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   cursor: pointer;
 }
 @media (hover: hover) {
   .points li:hover {
-    background: rgba(127, 127, 127, 0.12);
+    background: var(--hover);
   }
 }
 .points .pt-num {
@@ -3294,7 +3294,7 @@ body.radar-mode .badge-radar #radar-slider {
   font:
     13px/1.35 system-ui,
     sans-serif;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-md);
 }
 .pt-pop-head {
   display: flex;
@@ -3325,7 +3325,7 @@ body.radar-mode .badge-radar #radar-slider {
 @media (hover: hover) {
   .pt-pop-close:hover {
     color: #fff;
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--pressed);
   }
 }
 .pt-pop-row {
@@ -3547,14 +3547,14 @@ body.radar-mode .badge-radar #radar-slider {
   z-index: 2;
   pointer-events: none;
   padding: 6px 9px;
-  border-radius: 7px;
+  border-radius: var(--r-md);
   background: var(--surface-tip);
   color: #fff;
   font:
     12px/1.45 system-ui,
     sans-serif;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-md);
   /* on one line at its natural width; wider than the chart (phone, long precipitation row): it wraps instead of
      going off the left edge */
   width: max-content;
@@ -3599,7 +3599,7 @@ body.radar-mode .badge-radar #radar-slider {
   margin: -5px -6px -5px 0;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: none;
   color: rgba(255, 255, 255, 0.7);
   font: inherit;
@@ -3608,7 +3608,7 @@ body.radar-mode .badge-radar #radar-slider {
 }
 @media (hover: hover) {
   .chart-tip-close:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--pressed);
     color: #fff;
   }
 }
@@ -3629,7 +3629,7 @@ body.radar-mode .badge-radar #radar-slider {
   width: 100%;
   padding: 4px 8px;
   border: 1px solid rgba(255, 255, 255, 0.35);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: none;
   color: #fff;
   font:
@@ -3639,7 +3639,7 @@ body.radar-mode .badge-radar #radar-slider {
 }
 @media (hover: hover) {
   .pt-pop-chart:hover {
-    background: rgba(255, 255, 255, 0.12);
+    background: var(--pressed);
   }
 }
 /* place popup buttons, side by side and equally wide */
@@ -3857,11 +3857,11 @@ body.no-data .wm-native-map canvas {
   min-width: 210px;
   max-width: calc(100vw - 16px);
   padding: 4px;
-  background: var(--surface-glass);
+  background: var(--surface-solid);
   color: var(--fg);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
   font-size: var(--fs-md);
   animation: map-menu-in 0.14s ease-out;
 }
@@ -3902,7 +3902,7 @@ body.no-data .wm-native-map canvas {
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--muted);
   font: inherit;
@@ -3920,7 +3920,7 @@ body.no-data .wm-native-map canvas {
   min-height: 36px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: none;
   color: var(--fg);
   font: inherit;
@@ -3964,7 +3964,7 @@ body.no-data .wm-native-map canvas {
   height: 34px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
@@ -4024,7 +4024,7 @@ body.no-data .wm-native-map canvas {
   align-items: center;
   gap: 8px;
   padding: 7px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   font-size: var(--fs-base);
   cursor: pointer;
 }
@@ -4036,7 +4036,7 @@ body.no-data .wm-native-map canvas {
 }
 @media (hover: hover) {
   .fsel-list [role="option"]:hover {
-    background: rgba(127, 127, 127, 0.14);
+    background: var(--hover);
   }
 }
 .fsel-list [aria-selected="true"] {
@@ -4057,7 +4057,7 @@ body.no-data .wm-native-map canvas {
   height: 34px;
   padding: 0 8px;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
@@ -4431,11 +4431,11 @@ body.landscape-view .wm-mapbox-logo {
 }
 .share-live .share-zoom button:first-child {
   order: 2; /* + above, − below */
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 var(--r-md) var(--r-md);
   border-top: 0;
 }
 .share-live .share-zoom button:last-child {
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--r-md) var(--r-md) 0 0;
 }
 .share-live .share-frame {
   display: block;
@@ -4474,14 +4474,14 @@ body.share-nopoints .leaflet-marker-icon.pt {
   bottom: calc(100% + 9px);
   transform: translateX(-50%);
   padding: 4px 9px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   background: var(--surface-tip);
   color: #fff;
   font:
     650 13px system-ui,
     sans-serif;
   white-space: nowrap;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--shadow-sm);
 }
 .share-pin b::after {
   content: "";
@@ -4647,7 +4647,7 @@ body.ens-mode .badge {
   height: auto;
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  border-radius: 5px;
+  border-radius: var(--r-md);
   background: var(--line);
 }
 /* "Nessuno": the model map, a bit faded (no layer on top) */
@@ -4750,7 +4750,7 @@ body.ens-mode .badge {
   text-align: start;
   background: var(--bg);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   cursor: pointer;
   transition: border-color var(--dur-fast);
 }
@@ -4827,8 +4827,8 @@ body.ens-mode .badge {
   color: var(--fg);
   background: var(--surface-solid);
   border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: var(--shadow);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
 }
 .mm-pop[hidden] {
   display: none;
@@ -4870,12 +4870,12 @@ body.ens-mode .badge {
   color: var(--muted);
   background: none;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-md);
   cursor: pointer;
 }
 .mm-close:hover {
   color: var(--fg);
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--hover);
 }
 .mm-close svg {
   width: 16px;
@@ -4905,7 +4905,7 @@ body.ens-mode .badge {
   padding: 10px var(--pad) var(--pad);
   background: rgba(95, 160, 255, 0.06);
   border-right: 1px solid var(--line);
-  border-radius: 9px 0 0 9px;
+  border-radius: calc(var(--r-lg) - 1px) 0 0 calc(var(--r-lg) - 1px);
 }
 .mm-all {
   display: flex;
@@ -4947,13 +4947,13 @@ body.ens-mode .badge {
   align-items: center;
   width: 100%;
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-md);
 }
 .mm-model:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--hover);
 }
 .mm-recent .mm-model:hover {
-  background: rgba(95, 160, 255, 0.1);
+  background: var(--hover);
 }
 .mm-model[aria-selected="true"] {
   background: var(--accent-tint);
@@ -5039,15 +5039,15 @@ body.ens-mode .badge {
   gap: 7.5px;
   width: 142px;
   padding: 10px 10px 8.5px;
-  border: 1px solid #3e4656;
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
   transition:
     background-color 0.12s,
     border-color 0.12s;
 }
 .mm-tile:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: #545e73;
+  background: var(--hover);
+  border-color: var(--line-strong);
 }
 .mm-tile[aria-selected="true"] {
   background: var(--accent-tint);
@@ -5059,7 +5059,7 @@ body.ens-mode .badge {
   height: 80px;
   overflow: hidden;
   border-radius: var(--r-sm);
-  background: #222833;
+  background: var(--surface-tip);
 }
 .mm-thumb img,
 .mm-sq img {
@@ -5072,7 +5072,7 @@ body.ens-mode .badge {
 .mm-tname {
   font-size: var(--fs-xs);
   line-height: 14px;
-  color: #b0b8c5;
+  color: var(--muted);
   white-space: nowrap;
 }
 .mm-tile:hover .mm-tname {
@@ -5097,7 +5097,7 @@ body.ens-mode .badge {
   background: var(--surface-solid);
   border: 0;
   border-top: 1px solid var(--line);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
   box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
@@ -5132,7 +5132,7 @@ body.ens-mode .badge {
   height: 4px;
   margin: 0 auto 12px;
   border-radius: 2px;
-  background: #4a5263;
+  background: var(--line-strong);
 }
 .mm-sheet-bar {
   display: flex;
@@ -5207,7 +5207,7 @@ body.ens-mode .badge {
   font-size: var(--fs-md);
   line-height: 18px;
   font-weight: var(--fw-normal);
-  color: #c3c9d4;
+  color: var(--fg);
 }
 .mm-sheet .mm-opt[aria-selected="true"] .mm-name {
   color: var(--accent);
@@ -5235,8 +5235,8 @@ body.ens-mode .badge {
   width: 32px;
   height: 32px;
   overflow: hidden;
-  border-radius: 6px;
-  background: #222833;
+  border-radius: var(--r-md);
+  background: var(--surface-tip);
 }
 .mm-sheet .mm-field[aria-selected="true"] .mm-sq {
   box-shadow: 0 0 0 1.5px var(--accent);
@@ -5512,7 +5512,7 @@ body.ens-mode .badge {
     transition: background-color var(--dur-fast) ease;
   }
   .fab-stack > button:active {
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--hover);
   }
   .fab-stack > button:focus-visible {
     outline: var(--focus);
@@ -5765,7 +5765,7 @@ body.ens-mode .badge {
   }
   @media (hover: hover) {
     .fab-stack > button:hover {
-      background: rgba(255, 255, 255, 0.08);
+      background: var(--hover);
       color: var(--accent);
     }
   }
