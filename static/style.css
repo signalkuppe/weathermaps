@@ -776,7 +776,7 @@ input[type="range"] {
 select {
   font: inherit;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--surface-field);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   padding: 4px 6px;
@@ -2241,13 +2241,13 @@ body.radar-mode .badge-radar .badge-btn {
 .places-search input {
   width: 100%;
   box-sizing: border-box;
-  height: 30px;
+  height: var(--ctl-md);
   padding: 0 8px;
   font: inherit;
   font-size: var(--fs-md);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--fg);
 }
 .places-search input:focus-visible {
@@ -2286,9 +2286,11 @@ body.radar-mode .badge-radar .badge-btn {
 }
 .place-results li {
   display: grid;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-md);
   cursor: pointer;
+  min-height: 36px;
+  align-content: center;
 }
 .place-results li:focus-visible {
   background: var(--hover);
@@ -3952,13 +3954,18 @@ body.no-data .wm-native-map canvas {
   cursor: pointer;
 }
 .map-menu > button:focus-visible {
-  background: var(--accent-tint);
+  background: var(--hover);
   outline: none;
 }
 @media (hover: hover) {
   .map-menu > button:hover {
-    background: var(--accent-tint);
+    background: var(--hover);
     outline: none;
+  }
+}
+@media (hover: hover) {
+  .fsel-btn:hover {
+    border-color: var(--accent);
   }
 }
 .map-menu > button:disabled {
@@ -3985,16 +3992,17 @@ body.no-data .wm-native-map canvas {
   align-items: center;
   gap: 8px;
   width: 100%;
-  height: 34px;
+  height: var(--ctl-md);
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-base);
   text-align: start;
   cursor: pointer;
+  transition: border-color var(--dur-fast);
 }
 .fsel-btn::after {
   /* chevron, like the model select's */
@@ -4047,10 +4055,11 @@ body.no-data .wm-native-map canvas {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-md);
   font-size: var(--fs-base);
   cursor: pointer;
+  min-height: 36px;
 }
 .fsel-list [role="option"] > span:last-child {
   min-width: 0;
@@ -4064,12 +4073,20 @@ body.no-data .wm-native-map canvas {
   }
 }
 .fsel-list [aria-selected="true"] {
-  font-weight: 650;
-}
-.fsel-list [aria-selected="true"]::after {
-  content: "✓";
-  margin-left: auto;
+  background: var(--selected);
   color: var(--accent);
+  font-weight: var(--fw-bold);
+}
+/* Lucide "check" (ISC) as a mask, in the text colour */
+.fsel-list [aria-selected="true"]::after {
+  content: "";
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .fsel-none {
   width: 16px;
@@ -4078,11 +4095,11 @@ body.no-data .wm-native-map canvas {
 .map-menu-form input {
   width: 100%;
   min-width: 220px;
-  height: 34px;
+  height: var(--ctl-md);
   padding: 0 8px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-lg); /* no automatic iOS zoom on the field */
@@ -4769,15 +4786,16 @@ body.ens-mode .badge {
   gap: 8px;
   width: 100%;
   min-width: 0;
-  padding: 5px 8px;
+  padding: 0 var(--sp-2);
   font: inherit;
   color: var(--fg);
   text-align: start;
-  background: var(--bg);
+  background: var(--surface-field);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   cursor: pointer;
   transition: border-color var(--dur-fast);
+  min-height: var(--ctl-md);
 }
 .mm-trigger[aria-expanded="true"] {
   border-color: var(--accent);
@@ -4974,8 +4992,9 @@ body.ens-mode .badge {
   column-gap: 8px;
   align-items: center;
   width: 100%;
-  padding: 5px 8px;
+  padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-md);
+  min-height: 36px;
 }
 .mm-model:hover {
   background: var(--hover);
@@ -4984,7 +5003,7 @@ body.ens-mode .badge {
   background: var(--hover);
 }
 .mm-model[aria-selected="true"] {
-  background: var(--accent-tint);
+  background: var(--selected);
 }
 .mm-model[aria-selected="true"] .mm-name {
   color: var(--accent);
