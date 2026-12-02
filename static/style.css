@@ -38,6 +38,7 @@
   --fs-base: 14px;
   --fs-lg: 16px;
   --fs-xl: 18px;
+  --fs-display: 22px; /* titles of the full-screen dialogs */
   --fw-normal: 400;
   --fw-medium: 500;
   --fw-bold: 600;
@@ -250,9 +251,9 @@ body.is-starting > :not(.startup-loader):not(script) {
   border-bottom: 1px solid var(--line);
 }
 .panel-head h1 {
-  font-size: 15px;
+  font-size: var(--fs-lg);
   margin: 0;
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   display: flex;
   align-items: center;
   gap: 2px;
@@ -271,7 +272,7 @@ body.is-starting > :not(.startup-loader):not(script) {
   border-top: 1px solid var(--line);
   color: var(--muted);
   opacity: 0.7;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   white-space: nowrap;
 }
 .updated-row svg {
@@ -388,7 +389,7 @@ body.share-live .ens-empty {
 .share-dialog[open] {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   animation: share-in 0.3s var(--ease);
 }
 .share-dialog::backdrop {
@@ -411,8 +412,8 @@ body.share-live .ens-empty {
 }
 .share-head h2 {
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
 }
 .share-x {
   display: flex;
@@ -454,7 +455,7 @@ body.share-live .ens-empty {
 .share-tools {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
   flex-wrap: wrap;
   padding-top: 4px;
 }
@@ -472,7 +473,7 @@ body.share-live .ens-empty {
 .share-switch {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   font-size: var(--fs-md);
   cursor: pointer;
   user-select: none;
@@ -533,7 +534,7 @@ body.share-live .ens-empty {
 /* footer separated from the crop controls */
 .share-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--sp-2);
   justify-content: flex-end;
   flex-wrap: wrap;
   margin-top: 8px;
@@ -583,7 +584,7 @@ body.share-live .ens-empty {
   padding: 10px 12px 12px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  gap: var(--sp-2);
   overflow-x: clip;
   min-height: 0;
 }
@@ -701,7 +702,7 @@ body.share-live .ens-empty {
   display: grid;
   grid-template-columns: 80px 1fr;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 /* labels inside a section (Sfondo, Confini, Modello...): in the text colour like "Celle nette", distinct
    from the section titles (muted) */
@@ -789,7 +790,7 @@ input[type="range"] {
 .label-info {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
 }
 .info-btn {
   display: inline-grid;
@@ -902,7 +903,7 @@ input[type="range"] {
   .rich-select option {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--sp-2);
     min-width: 0;
   }
   .rich-select .opt-label {
@@ -977,7 +978,7 @@ input[type="range"] {
     }
   }
   .rich-select option:checked {
-    font-weight: 650;
+    font-weight: var(--fw-bold);
   }
   .rich-select option::checkmark {
     order: 1;
@@ -1026,12 +1027,12 @@ input[type="range"] {
 
 .run-block {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 .run-head {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .run-head > span:first-child {
   color: var(--fg); /* like the other labels (.row > span) */
@@ -1046,7 +1047,7 @@ input[type="range"] {
 }
 .run-line strong {
   font-size: var(--fs-lg);
-  font-weight: 750;
+  font-weight: var(--fw-bold);
   color: var(--accent);
 }
 .run-late {
@@ -1079,13 +1080,13 @@ input[type="range"] {
 .run-live {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--sp-2);
   /* information, not an error: the same box as the other info boxes (.settings-syn) */
   padding: 8px 10px;
   border: 1px solid var(--info-border);
   border-radius: var(--r-md);
   background: var(--accent-tint);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
   color: var(--fg);
 }
@@ -1141,7 +1142,7 @@ input[type="range"] {
   pointer-events: auto;
 }
 .badge b {
-  font-weight: 650;
+  font-weight: var(--fw-bold);
 }
 .badge-run {
   display: inline-flex;
@@ -1150,7 +1151,7 @@ input[type="range"] {
 }
 .badge-run strong {
   font-size: inherit;
-  font-weight: 750;
+  font-weight: var(--fw-bold);
   color: var(--accent);
   margin: 0;
 }
@@ -1233,7 +1234,7 @@ body.field-loading .badge::after {
 }
 .valid {
   font-size: var(--fs-lg);
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   padding-right: 20px;
 }
 .valid.valid-span {
@@ -1554,7 +1555,7 @@ body.range-mode .stepper .interval-step {
   border: 1px solid var(--warn-border);
   background: var(--warn-tint);
   color: var(--warn-fg);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 .status:empty {
@@ -1579,7 +1580,7 @@ body.range-mode .stepper .interval-step {
 .settings-body,
 .models-body {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-top: 8px;
 }
 .settings-body {
@@ -1609,7 +1610,7 @@ body.radar-mode .badge > :not(.badge-radar):not(.share-btn):not(.legend):not(.le
 body.radar-mode .badge-radar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   pointer-events: auto;
 } /* the bar on desktop takes no clicks, its controls do */
 .badge-radar-time {
@@ -1741,7 +1742,7 @@ body.radar-mode .badge-radar .badge-btn {
 .radar-anim {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .radar-legend {
   display: grid;
@@ -1791,7 +1792,7 @@ body.radar-mode .badge-radar .badge-btn {
 /* donation link at the top of "Info & crediti" */
 .donate-row {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: 4px 0 8px;
 }
 .donate-btn {
@@ -1851,7 +1852,7 @@ body.radar-mode .badge-radar .badge-btn {
 }
 .privacy-head h2 {
   margin: 0;
-  font-size: 22px;
+  font-size: var(--fs-display);
   line-height: 1.2;
 }
 .privacy-body {
@@ -1866,7 +1867,7 @@ body.radar-mode .badge-radar .badge-btn {
 }
 .privacy-body h3 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 .privacy-body p,
 .privacy-body ul {
@@ -1909,7 +1910,7 @@ body.radar-mode .badge-radar .badge-btn {
 .legend h2 {
   font-size: var(--fs-sm);
   margin: 0 0 6px;
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   white-space: nowrap;
 }
 .legend ol {
@@ -2221,7 +2222,7 @@ body.radar-mode .badge-radar .badge-btn {
   margin: 4px 0 0; /* below the last place the section's own space, as in the others */
   padding: 0;
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   max-height: 182px;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2343,7 +2344,7 @@ body.radar-mode .badge-radar .badge-btn {
 }
 .folders {
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   margin-top: 12px; /* air between the search and the list (folders, then places) */
 }
 .folders:empty {
@@ -2356,7 +2357,7 @@ body.radar-mode .badge-radar .badge-btn {
   display: grid;
   grid-template-columns: 22px 1fr auto auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 24px;
   padding: 2px 4px;
   border-radius: var(--r-md);
@@ -2409,7 +2410,7 @@ body.radar-mode .badge-radar .badge-btn {
   display: grid;
   grid-template-columns: 22px auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 24px;
   padding: 2px 4px;
   border: 0;
@@ -2417,7 +2418,7 @@ body.radar-mode .badge-radar .badge-btn {
   background: none;
   color: var(--muted); /* discreet: a secondary action at the end of the list */
   font: inherit;
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -2566,7 +2567,7 @@ body.radar-mode .badge-radar .badge-btn {
 }
 .import-dialog h2 {
   margin: 0 0 8px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
 }
 .import-dialog p {
   margin: 0;
@@ -2649,7 +2650,7 @@ body.radar-mode .badge-radar .badge-btn {
   display: block;
   min-height: 0;
   padding: 0; /* only the text line, close to the search (see below) */
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: color-mix(in srgb, var(--muted) 75%, transparent); /* discreet */
 }
 .points li.editing {
@@ -2688,7 +2689,7 @@ body.radar-mode .badge-radar .badge-btn {
   display: grid;
   grid-template-columns: 22px 1fr auto;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: 2px 4px;
   border-radius: var(--r-md);
   cursor: pointer;
@@ -2703,7 +2704,7 @@ body.radar-mode .badge-radar .badge-btn {
   justify-self: center;
   width: 18px;
   height: 18px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   border-width: 1.5px;
   box-shadow: none;
 }
@@ -2767,7 +2768,7 @@ body.radar-mode .badge-radar .badge-btn {
     gap: 6px;
   }
   .panel .extra-tile {
-    gap: 4px;
+    gap: var(--sp-1);
     padding: 3px 3px 5px;
     font-size: var(--fs-xs);
     min-width: 0;
@@ -3145,7 +3146,7 @@ body.radar-mode .badge-radar #radar-slider {
 .legend h2 {
   flex-basis: 100%;
   margin: 0 0 3px;
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: var(--fw-bold);
   line-height: 12px;
   white-space: nowrap;
@@ -3321,13 +3322,13 @@ body.radar-mode .badge-radar #radar-slider {
 .pt-pop-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   margin-bottom: 4px;
 }
 .pt-pop-head strong {
   flex: 1;
   font-size: var(--fs-base);
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   overflow-wrap: anywhere;
 }
 .pt-pop-close {
@@ -3353,14 +3354,14 @@ body.radar-mode .badge-radar #radar-slider {
 .pt-pop-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
   font-variant-numeric: tabular-nums;
 }
 .pt-pop-row span {
   color: rgba(255, 255, 255, 0.75);
 }
 .pt-pop-row b {
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   white-space: nowrap;
 }
 .pt-pop-foot {
@@ -3390,7 +3391,7 @@ body.radar-mode .badge-radar #radar-slider {
 .row:has(> #opacity),
 .row:has(> #borders-opacity) {
   grid-template-columns: 1fr;
-  gap: 4px;
+  gap: var(--sp-1);
 }
 #base button,
 #borders button {
@@ -3434,7 +3435,7 @@ body.radar-mode .badge-radar #radar-slider {
 .chart-head h2 {
   grid-column: 1;
   grid-row: 1;
-  font-size: 22px;
+  font-size: var(--fs-display);
   line-height: 1.2;
 }
 #chart-model {
@@ -3492,7 +3493,7 @@ body.radar-mode .badge-radar #radar-slider {
   -webkit-touch-callout: none; /* long press: pins the time, no iOS menu */
 }
 .chart-body .ch-title {
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   /* 600, not 650: in SVG Safari measures and draws a non-standard weight differently, and the unit after the
      title drifted right more and more with the title length */
   font-weight: var(--fw-bold);
@@ -3509,7 +3510,7 @@ body.radar-mode .badge-radar #radar-slider {
   fill: var(--fg);
 }
 .chart-body .ch-note {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   fill: var(--muted);
 }
 .chart-body .ch-tick {
@@ -3527,7 +3528,7 @@ body.radar-mode .badge-radar #radar-slider {
   stroke-width: 1;
 }
 .chart-body .ch-info-text {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   fill: var(--fg);
 }
 /* precipitation accumulation: light area behind the bars and blue line on top, scale on the right in the same colour */
@@ -3584,13 +3585,13 @@ body.radar-mode .badge-radar #radar-slider {
   overflow-wrap: break-word;
 }
 .chart-tip b {
-  font-weight: 650;
+  font-weight: var(--fw-bold);
 }
 /* time pinned by touch: light bordered card (the reading tooltip is dark), with Condividi · Scarica · ✕ */
 /* spaghetti: a row per line ("Ufficiale 3.7 °C 0.4 mm"), a column per field, digits of equal width */
 .chart-tip .ens-vals {
   display: grid;
-  column-gap: 12px;
+  column-gap: var(--sp-3);
   row-gap: 1px;
   justify-items: start;
   font-variant-numeric: tabular-nums;
@@ -3695,7 +3696,7 @@ body.radar-mode .badge-radar #radar-slider {
   grid-row: 1;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   margin: -9px 5px 0 0;
 } /* icons on the margin */
 .chart-actions .share-x {
@@ -3723,7 +3724,7 @@ body.radar-mode .badge-radar #radar-slider {
   border: 1px solid var(--warn-border);
   background: var(--warn-tint);
   color: var(--warn-fg);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 .nodata[hidden],
@@ -3736,7 +3737,7 @@ body.radar-mode .badge-radar #radar-slider {
 }
 .nodata b {
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   color: var(--warn-title);
 }
 /* "Disponibile con: …": each model is a link that switches to it */
@@ -3900,14 +3901,14 @@ body.no-data .wm-native-map canvas {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  column-gap: 8px;
+  column-gap: var(--sp-2);
   padding: 2px 0 6px 8px;
   margin-bottom: 4px;
   border-bottom: 1px solid var(--line);
 }
 .map-menu-title {
   font-size: var(--fs-base);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
   color: var(--fg);
   font-variant-numeric: tabular-nums;
 }
@@ -3990,7 +3991,7 @@ body.no-data .wm-native-map canvas {
 .fsel-btn {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
   height: var(--ctl-md);
   padding: 0 8px;
@@ -4054,7 +4055,7 @@ body.no-data .wm-native-map canvas {
 .fsel-list [role="option"] {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   padding: var(--sp-1) var(--sp-2);
   border-radius: var(--r-md);
   font-size: var(--fs-base);
@@ -4266,7 +4267,7 @@ body.sat-mode #settings .settings-body > .row {
 /* info box (blue, like the accent): the note that replaces the settings on the 500 hPa chart */
 .settings-syn {
   display: none;
-  gap: 8px;
+  gap: var(--sp-2);
   align-items: flex-start;
   margin: 0;
   padding: 8px 10px;
@@ -4274,7 +4275,7 @@ body.sat-mode #settings .settings-body > .row {
   border-radius: var(--r-md);
   background: var(--accent-tint);
   color: var(--fg);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 .settings-syn svg {
@@ -4439,7 +4440,7 @@ body.landscape-view .wm-mapbox-logo {
 }
 .share-live .share-tools {
   margin-top: auto; /* controls at the bottom, the map in between */
-  gap: 16px;
+  gap: var(--sp-4);
   padding: 16px 20px 14px;
 }
 .share-live .share-actions {
@@ -4561,7 +4562,7 @@ body.share-nopoints .leaflet-marker-icon.pt {
   border-radius: var(--r-md);
   background: var(--warn-tint);
   color: var(--warn-fg);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 .chart-warn[hidden] {
@@ -4569,7 +4570,7 @@ body.share-nopoints .leaflet-marker-icon.pt {
 }
 .chart-warn summary {
   cursor: pointer;
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   color: var(--warn-title);
   white-space: nowrap; /* a single row on phones too */
   overflow: hidden;
@@ -4594,7 +4595,7 @@ body.share-nopoints .leaflet-marker-icon.pt {
 .snd-marker {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--sp-1);
   width: max-content;
   translate: -11px -11px;
   cursor: pointer;
@@ -4667,19 +4668,19 @@ body.ens-mode .badge {
 .extra-tiles {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .extra-tile {
   display: grid;
   align-content: start; /* a name on two lines makes the row taller: the pictures stay aligned at the top */
-  gap: 5px;
+  gap: var(--sp-1);
   padding: 4px 4px 6px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--bg);
   color: var(--fg);
   font: inherit;
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   text-align: center;
   cursor: pointer;
 }
@@ -4740,7 +4741,7 @@ body.ens-mode .badge {
 /* sounding subtitle: freezing level and cloud base highlighted */
 .snd-ix {
   color: var(--fg);
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 /* version at the end of the last row of the panel; on mobile model and run in the panel head, where they fit better
@@ -4783,7 +4784,7 @@ body.ens-mode .badge {
 .mm-trigger {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 100%;
   min-width: 0;
   padding: 0 var(--sp-2);
@@ -4979,7 +4980,7 @@ body.ens-mode .badge {
 .mm-cols {
   display: grid;
   grid-template-columns: repeat(2, minmax(220px, max-content));
-  column-gap: 16px;
+  column-gap: var(--sp-4);
 }
 .mm-col {
   display: flex;
@@ -4989,7 +4990,7 @@ body.ens-mode .badge {
 .mm-model {
   display: grid;
   grid-template-columns: 20px 1fr auto;
-  column-gap: 8px;
+  column-gap: var(--sp-2);
   align-items: center;
   width: 100%;
   padding: var(--sp-1) var(--sp-2);
@@ -5011,7 +5012,7 @@ body.ens-mode .badge {
 .mm-name {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--sp-2);
   white-space: nowrap;
 }
 .mm-sub {
@@ -5023,7 +5024,7 @@ body.ens-mode .badge {
 .mm-age {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--sp-1);
   margin-left: 12px;
   font-size: var(--fs-xs);
   color: var(--muted);
@@ -5056,18 +5057,18 @@ body.ens-mode .badge {
 .mm-rows {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: var(--sp-4);
 }
 .mm-row {
   display: grid;
   grid-template-columns: 120px repeat(4, 142px);
-  column-gap: 12px;
+  column-gap: var(--sp-3);
   align-items: start;
 }
 .mm-sec {
   display: flex;
   align-items: flex-start;
-  gap: 7px;
+  gap: var(--sp-2);
   padding-top: 7px;
   font-size: var(--fs-md);
   line-height: 16px;
@@ -5214,11 +5215,11 @@ body.ens-mode .badge {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--sp-3);
   padding: 24px 0 10px;
   font-size: var(--fs-base);
   line-height: 18px;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 .mm-group:first-child .mm-sheet-sec {
   padding-top: 20px;
@@ -5273,7 +5274,7 @@ body.ens-mode .badge {
 }
 .mm-sheet .mm-field {
   grid-template-columns: 32px 1fr;
-  column-gap: 12px;
+  column-gap: var(--sp-3);
   min-height: 48px;
   padding: 8px 0;
 }
@@ -5349,7 +5350,7 @@ body.ens-mode .badge {
        in CSS, not measured: measuring while the legend folds made the corners jump */
     --bar-radius: 34px;
     --fab-w: 52px; /* width of the vertical pill and height of each of its two buttons */
-    --fab-gap: 8px;
+    --fab-gap: var(--sp-2);
     --fab-stack-h: calc(2 * var(--fab-w) + 1px); /* two buttons and the line between them */
     /* the bar's distance from the bottom edge (same as .badge) */
     --bar-bottom: max(8px, calc(env(safe-area-inset-bottom) - 12px));
@@ -5411,7 +5412,7 @@ body.ens-mode .badge {
     gap: 6px;
     margin: 2px 0 6px;
     font-size: var(--fs-lg);
-    font-weight: 650;
+    font-weight: var(--fw-bold);
   }
   /* more room in the menu card: wider side padding (--pp, used by the edge-to-edge sticky titles above), taller
      section titles and rows further apart */
@@ -5436,7 +5437,7 @@ body.ens-mode .badge {
     top: 43px; /* under the taller sticky title (14 + 16 + 13) */
   }
   .panel-body .models-body {
-    gap: 12px;
+    gap: var(--sp-3);
   }
   /* the menu: a card above the vertical pill, growing out of its menu button (transform-origin) */
   .panel-body {
@@ -5577,7 +5578,7 @@ body.ens-mode .badge {
     visibility: hidden;
   }
   .fab {
-    gap: 5px;
+    gap: var(--sp-1);
   }
   /* the three lines of the menu symbol; open, the top and bottom ones cross into an X and the middle one fades */
   .fab span {
@@ -5675,7 +5676,7 @@ body.ens-mode .badge {
   #collapse {
     display: grid;
     align-content: center;
-    gap: 4px;
+    gap: var(--sp-1);
     width: 20px;
     min-width: 20px;
     padding: 0;
@@ -5753,7 +5754,7 @@ body.ens-mode .badge {
     line-height: 16px;
   }
   .panel-body .models-body {
-    gap: 12px;
+    gap: var(--sp-3);
   }
 }
 
@@ -5841,5 +5842,13 @@ body.share-live .fab-stack {
     content: "";
     position: absolute;
     inset: calc((var(--ctl-sm) - var(--touch)) / 2);
+  }
+}
+/* buttons with a label on touch screens: 44 px tall, like the other touch targets */
+@media (pointer: coarse) {
+  .share-actions button,
+  .map-menu-row button {
+    height: var(--touch);
+    font-size: var(--fs-base);
   }
 }
