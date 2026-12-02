@@ -5,6 +5,16 @@
 
   const $ = (id) => document.getElementById(id);
 
+  // the interface icons: Lucide (ISC), the same stroke everywhere (2), 16 px in buttons and rows
+  const lucide = (paths, size = 16) =>
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" ` +
+    `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
+  const ICON_X = lucide(["M18 6 6 18", "m6 6 12 12"]); // close and delete
+  const ICON_CHEVRON_RIGHT = lucide(["m9 18 6-6-6-6"]); // goes into (a folder)
+  const ICON_REFRESH = lucide(["M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8", "M21 3v5h-5",
+    "M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16", "M8 16H3v5"]);
+  const REFRESH_LABEL = `${ICON_REFRESH}<span>Aggiorna</span>`;
+
   // Home Screen app in portrait (iOS 26): the page starts below the clock but iOS still shortens it
   // by the height of the status bar (e.g. 812 px out of 874), leaving an empty strip at the bottom. Here the page takes
   // the full screen height (--app-h, see html/body in style.css). Not needed in landscape or in the browser.
@@ -2316,7 +2326,7 @@
       }
       refreshing = false;
       ui.refresh.disabled = false;
-      ui.refresh.textContent = "↻ Aggiorna";
+      ui.refresh.innerHTML = REFRESH_LABEL;
       ui.runLiveNote.textContent = note;
       if (state.model === model) renderRunLive(incomingRun());
       return;
@@ -2363,7 +2373,7 @@
     }
     refreshing = false;
     ui.refresh.disabled = false;
-    ui.refresh.textContent = "↻ Aggiorna";
+    ui.refresh.innerHTML = REFRESH_LABEL;
     ui.runLiveNote.textContent = note;
     if (state.model === model) renderRunLive(incomingRun());
   }
@@ -4869,7 +4879,7 @@
         const del = document.createElement("button");
         del.type = "button";
         del.className = "pt-del";
-        del.textContent = "✕";
+        del.innerHTML = ICON_X;
         del.title = `Elimina ${p.name}`;
         del.setAttribute("aria-label", `Elimina ${p.name}`);
         del.addEventListener("click", () => {
@@ -4942,7 +4952,7 @@
   const PENCIL_ICON =
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>';
   const CHECK_ICON =
-    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   // folder with an arrow up (the new-folder icon's outline, index.html): back to the places outside folders
   const FOLDER_UP_ICON =
     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 17v-6M9 14l3-3 3 3"/></svg>';
@@ -5010,7 +5020,7 @@
       }
       r.insertAdjacentHTML(
         "beforeend",
-        `<span class="folder-name"></span><span class="folder-n">${n}</span><span class="folder-go" aria-hidden="true">›</span>`,
+        `<span class="folder-name"></span><span class="folder-n">${n}</span><span class="folder-go" aria-hidden="true">${ICON_CHEVRON_RIGHT}</span>`,
       );
       r.querySelector(".folder-name").textContent = f.name;
       r.title = `Apri ${f.name}`;
@@ -5037,12 +5047,9 @@
     const del = document.createElement("button");
     del.type = "button";
     del.className = "folder-del" + (confirmDelete === f.id ? " confirm" : "");
-    del.textContent =
-      confirmDelete === f.id
-        ? n
-          ? `Elimina con ${n === 1 ? "1 località" : `${n} località`}`
-          : "Elimina"
-        : "✕";
+    if (confirmDelete === f.id)
+      del.textContent = n ? `Elimina con ${n === 1 ? "1 località" : `${n} località`}` : "Elimina";
+    else del.innerHTML = ICON_X;
     del.setAttribute("aria-label", `Elimina la cartella ${f.name}`);
     del.addEventListener("click", () => {
       if (confirmDelete !== f.id) {
@@ -5544,7 +5551,7 @@
     const foot = state.run && state.step != null ? fmtShown() : "";
     pop.innerHTML =
       `<div class="pt-pop-head"><strong>${esc(p.name)}</strong>` +
-      `<button type="button" class="pt-pop-close" aria-label="Chiudi"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>` +
+      `<button type="button" class="pt-pop-close" aria-label="Chiudi">${ICON_X}</button></div>` +
       rows
         .filter(([, x]) => x !== "—")
         .map(
@@ -7721,7 +7728,7 @@
         ? [
             {
               label: "1991–2020",
-              attrs: `stroke="${CLIM_RED}" stroke-width="2.5"`,
+              attrs: `stroke="${CLIM_RED}" stroke-width="2"`,
             },
           ]
         : []),
@@ -7814,7 +7821,7 @@
           `<path d="${path(p.clim)}" fill="none" stroke="${CLIM_RED}" stroke-width="${exportW ? 1.6 : 2}" stroke-linejoin="round" stroke-linecap="round"/>`,
         );
       svg.push(
-        `<path class="ch-ens-mean" d="${path(p.mean)}" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>`,
+        `<path class="ch-ens-mean" d="${path(p.mean)}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
       );
       // control (the unperturbed member, lower resolution than the operational run): dashed, in the text colour
       if (ctl >= 0)
@@ -7952,7 +7959,7 @@
   /** Point card of the charts: a click or a tap shows the values at that time (or level) in a light card with a ✕;
    *  another click moves it, dragging moves it too. While it is open the shared image carries that time (chartPin).
    *  With the mouse, without a card, hovering reads the values in the dark tooltip. */
-  const TIP_CLOSE = `<button type="button" class="chart-tip-close" data-act="remove" aria-label="Chiudi">✕</button>`;
+  const TIP_CLOSE = `<button type="button" class="chart-tip-close" data-act="remove" aria-label="Chiudi">${ICON_X}</button>`;
   const TIP_SLOP = 8; // px: beyond that a press is a drag
   /** Vertical position of a chart tooltip inside the visible part of the dialog: near the bottom it must not
    *  overflow, otherwise the dialog grows and the scrollbar appears. */
@@ -9811,7 +9818,7 @@
     mapMenu.innerHTML =
       `<div class="map-menu-head">` +
       `<span class="map-menu-title">${coordText(ll)}</span>` +
-      `<button type="button" class="map-menu-close" data-act="close" aria-label="Chiudi">✕</button>` +
+      `<button type="button" class="map-menu-close" data-act="close" aria-label="Chiudi">${ICON_X}</button>` +
       (value ? `<span class="map-menu-value">${escHtml(value)}</span>` : "") +
       `</div>` +
       `<button type="button" role="menuitem" data-act="share">Condividi questo punto</button>` +
@@ -10056,7 +10063,7 @@
   // Lucide "play" and "pause" icons of the button in the mobile bar
   const M_PLAY = ui.mPlay.innerHTML;
   const M_PAUSE =
-    '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="2.25" ' +
+    '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="4" width="4" height="16" rx="1"/>' +
     '<rect x="6" y="4" width="4" height="16" rx="1"/></svg>';
   // panel play / pause (smaller, white on the blue circle)
@@ -10770,7 +10777,7 @@
   const lvNav = document.createElement("div");
   lvNav.className = "lv-nav";
   const icon = (paths) =>
-    `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" ` +
+    `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ` +
     `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths.map((d) => `<path d="${d}"/>`).join("")}</svg>`;
   lvNav.innerHTML =
     `<div class="lv-side">` +

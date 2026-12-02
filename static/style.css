@@ -1105,6 +1105,9 @@ input[type="range"] {
   cursor: pointer;
   white-space: nowrap;
   height: var(--ctl-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 .refresh-btn:disabled {
   opacity: 0.7;
@@ -2381,8 +2384,7 @@ body.radar-mode .badge-radar .badge-btn {
 }
 .folder-row .folder-go {
   color: var(--muted);
-  font-size: var(--fs-lg);
-  line-height: 1;
+  display: inline-flex;
 }
 .folder-row .pt-rename {
   min-width: 0;
@@ -2605,6 +2607,8 @@ body.radar-mode .badge-radar .badge-btn {
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
+  display: inline-grid;
+  place-items: center;
 }
 .folder-del.confirm {
   background: rgba(194, 65, 12, 0.12);
@@ -2670,6 +2674,8 @@ body.radar-mode .badge-radar .badge-btn {
   color: #c2410c;
   font-size: var(--fs-md);
   cursor: pointer;
+  display: inline-grid;
+  place-items: center;
 }
 @media (hover: hover) {
   .points .pt-del:hover {
@@ -3617,7 +3623,7 @@ body.radar-mode .badge-radar #radar-slider {
   background: none;
   color: rgba(255, 255, 255, 0.75);
   font: inherit;
-  font-size: var(--fs-md);
+  font-size: 0;
   cursor: pointer;
 }
 @media (hover: hover) {
