@@ -357,13 +357,15 @@ body.is-starting > :not(.startup-loader):not(script) {
 }
 .ens-empty button {
   margin-top: 4px;
-  padding: 6px 12px;
-  border: 0;
+  padding: 0 var(--sp-4);
+  border: 1px solid var(--accent);
   border-radius: var(--r-md);
   background: var(--accent);
   color: #fff;
   font: inherit;
   cursor: pointer;
+  height: var(--ctl-md);
+  font-weight: var(--fw-bold);
 }
 body.share-live .ens-empty {
   display: none;
@@ -540,20 +542,36 @@ body.share-live .ens-empty {
 }
 .share-actions button {
   font: inherit;
-  font-size: var(--fs-base);
-  padding: 7px 14px;
+  font-size: var(--fs-md);
+  padding: 0 var(--sp-4);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--fg);
   cursor: pointer;
+  height: var(--ctl-md);
+  transition: border-color var(--dur-fast), background var(--dur-fast);
 }
-/* main action: same style as the selections (blue border and text, light veil) */
+/* main action: filled accent, like play (the same primary button everywhere: sharing, map menu, import,
+   update, empty ensemble chart) */
 .share-actions .primary {
-  background: var(--accent-tint);
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 650;
+  color: #fff;
+  font-weight: var(--fw-bold);
+}
+@media (hover: hover) {
+  .share-actions button:hover:not(:disabled),
+  .map-menu-row button:hover:not(:disabled),
+  .places-edit:hover {
+    border-color: var(--accent);
+  }
+  .share-actions .primary:hover:not(:disabled),
+  .map-menu-row button.primary:hover:not(:disabled),
+  .ens-empty button:hover,
+  .refresh-btn:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
 }
 /* closed: the line is only hidden (its 1px taken back by the margin), so it can fade in the closing animation
    without the panel jumping by a pixel at the end (app.js, setPanelCollapsed) */
@@ -1078,20 +1096,15 @@ input[type="range"] {
 }
 .refresh-btn {
   font: inherit;
-  font-weight: 650;
-  padding: 3px 8px;
-  border: 1px solid var(--accent); /* blue like its info box (.run-live) */
+  font-weight: var(--fw-bold);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--accent);
   border-radius: var(--r-md);
-  background: var(--bg);
-  color: var(--accent);
+  background: var(--accent);
+  color: #fff;
   cursor: pointer;
   white-space: nowrap;
-}
-@media (hover: hover) {
-  .refresh-btn:hover:not(:disabled) {
-    background: var(--accent);
-    color: #fff;
-  }
+  height: var(--ctl-sm);
 }
 .refresh-btn:disabled {
   opacity: 0.7;
@@ -1455,11 +1468,11 @@ body.range-mode .stepper .interval-step {
 }
 .icon-btn {
   font: inherit;
-  min-width: 30px;
-  height: 28px;
+  min-width: var(--ctl-sm);
+  height: var(--ctl-sm);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--fg);
   cursor: pointer;
 }
@@ -1782,14 +1795,15 @@ body.radar-mode .badge-radar .badge-btn {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 6px 14px 6px 11px;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-4) 0 var(--sp-3);
   border-radius: var(--r-md); /* like the other buttons of the panel */
   background: #ffc439; /* PayPal's "Donate" button colours */
   color: #111;
   font-size: var(--fs-md);
-  font-weight: 650;
+  font-weight: var(--fw-bold);
   text-decoration: none;
+  height: var(--ctl-md);
 }
 .donate-btn:hover {
   background: #f2ba36;
@@ -2303,7 +2317,7 @@ body.radar-mode .badge-radar .badge-btn {
   font-size: var(--fs-sm);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--accent);
   cursor: pointer;
 }
@@ -2459,9 +2473,9 @@ body.radar-mode .badge-radar .badge-btn {
   flex: none;
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin: -4px -2px 0 0;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
+  margin: -6px -4px -2px 0;
   padding: 0;
   border: 0;
   border-radius: var(--r-md);
@@ -3311,12 +3325,12 @@ body.radar-mode .badge-radar #radar-slider {
 .pt-pop-close {
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  margin: -4px -6px -4px 0;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
+  margin: -6px -8px -6px 0;
   padding: 0;
   border: 0;
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   background: none;
   color: rgba(255, 255, 255, 0.75);
   cursor: pointer;
@@ -3594,14 +3608,14 @@ body.radar-mode .badge-radar #radar-slider {
   flex: none;
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  margin: -5px -6px -5px 0;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
+  margin: -6px -7px -6px 0;
   padding: 0;
   border: 0;
   border-radius: var(--r-md);
   background: none;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgba(255, 255, 255, 0.75);
   font: inherit;
   font-size: var(--fs-md);
   cursor: pointer;
@@ -3625,17 +3639,16 @@ body.radar-mode .badge-radar #radar-slider {
   color: var(--muted);
 }
 .pt-pop-chart {
-  margin-top: 6px;
+  margin-top: var(--sp-2);
   width: 100%;
-  padding: 4px 8px;
+  padding: 0 var(--sp-2);
   border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: var(--r-md);
   background: none;
   color: #fff;
-  font:
-    600 12px/1.4 system-ui,
-    sans-serif;
+  font: var(--fw-bold) var(--fs-sm)/1.4 system-ui, sans-serif;
   cursor: pointer;
+  height: var(--ctl-sm);
 }
 @media (hover: hover) {
   .pt-pop-chart:hover {
@@ -3899,8 +3912,8 @@ body.no-data .wm-native-map canvas {
   font-variant-numeric: tabular-nums;
 }
 .map-menu-close {
-  width: 32px;
-  height: 32px;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
   border: 0;
   border-radius: var(--r-md);
   background: none;
@@ -3908,10 +3921,15 @@ body.no-data .wm-native-map canvas {
   font: inherit;
   font-size: var(--fs-base);
   cursor: pointer;
+  margin: 2px;
+  display: grid;
+  place-items: center;
+  padding: 0;
 }
 @media (hover: hover) {
   .map-menu-close:hover {
-    background: var(--accent-tint);
+    background: var(--hover);
+    color: var(--fg);
   }
 }
 .map-menu > button {
@@ -4070,24 +4088,25 @@ body.no-data .wm-native-map canvas {
 }
 /* like the sharing buttons (.share-actions): border, page background; the main one with the blue veil */
 .map-menu-row button {
-  height: 34px;
-  padding: 0 14px;
+  height: var(--ctl-md);
+  padding: 0 var(--sp-4);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--bg);
+  background: var(--surface-field);
   color: var(--fg);
   font: inherit;
   font-size: var(--fs-md);
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color var(--dur-fast), background var(--dur-fast);
 }
 .map-menu-row button.primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent-tint);
+  background: var(--accent);
   border-color: var(--accent);
-  color: var(--accent);
+  color: #fff;
   font-weight: var(--fw-bold);
 }
 /* point marker while the menu is open */
@@ -4863,8 +4882,8 @@ body.ens-mode .badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: var(--ctl-sm);
+  height: var(--ctl-sm);
   margin-left: auto;
   padding: 0;
   color: var(--muted);
@@ -4872,10 +4891,13 @@ body.ens-mode .badge {
   border: 0;
   border-radius: var(--r-md);
   cursor: pointer;
+  margin: -2px -2px -2px auto;
 }
-.mm-close:hover {
-  color: var(--fg);
-  background: var(--hover);
+@media (hover: hover) {
+  .mm-close:hover {
+    color: var(--fg);
+    background: var(--hover);
+  }
 }
 .mm-close svg {
   width: 16px;
@@ -5783,4 +5805,16 @@ body.share-live .fab-stack {
    arrows (option menus, search results, map menu) keep their highlighted row */
 :focus-visible {
   outline: none !important;
+}
+
+/* small icon buttons (28 px): on touch screens the target is at least 44 px, without changing the layout */
+@media (pointer: coarse) {
+  :is(.pt-pop-close, .chart-tip-close, .mm-close, .map-menu-close, .places-export-close) {
+    position: relative;
+  }
+  :is(.pt-pop-close, .chart-tip-close, .mm-close, .map-menu-close, .places-export-close)::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--ctl-sm) - var(--touch)) / 2);
+  }
 }
