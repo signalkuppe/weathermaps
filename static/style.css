@@ -581,23 +581,12 @@ body.share-live .ens-empty {
       var(--pp, 12px) 0 var(--panel-solid),
       0 6px 8px -6px rgba(0, 0, 0, 0.25);
   }
-  .panel-body > details[open].more-below::after {
-    content: "";
-    position: sticky;
-    transform: translateZ(
-      0
-    ); /* own layer: the gradient is not repainted at each scroll frame */
-    bottom: -16px; /* down to the edge: sticky stops at the section's padding-bottom (16px) */
-    display: block;
-    height: 56px;
-    margin: -56px calc(-1 * var(--pp, 12px)) 0;
-    background: linear-gradient(
-      to bottom,
-      transparent,
-      color-mix(in srgb, var(--panel-solid) 85%, transparent) 60%,
-      var(--panel-solid)
-    );
-    pointer-events: none;
+  /* fade at the bottom when there is more below (app.js): a mask on the section itself, not a sticky box over the
+     rows. On iPhone the sticky box was placed late (it jumped into place after the menu opened) and a few pixels
+     above the edge, so rows showed scrolling by under it; the mask is tied to the section's box and cannot drift */
+  .panel-body > details[open].more-below {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), rgb(0 0 0 / 0.12) calc(100% - 24px), transparent calc(100% - 6px));
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), rgb(0 0 0 / 0.12) calc(100% - 24px), transparent calc(100% - 6px));
   }
   .panel-body > details[open] .points {
     max-height: none;
@@ -5346,15 +5335,31 @@ body.ens-mode .badge {
   .panel-body .models-body {
     gap: 12px;
   }
-  /* the menu: a card above the vertical pill, growing out of its menu button (transform-origin) */
+  /* the menu: a card above the vertical pill, growing out of its menu button (transform-origin). It can grow up
+     to the top, over the model pill, with the same margin from the edge as on the sides */
+  .panel {
+    --menu-top: calc(var(--fab-gap) + env(safe-area-inset-top));
+  }
+  /* phones: as wide as the screen, from the left edge to the right one (tablets keep the 360 px card) */
+  @media (max-width: 600px) {
+    .panel-body.panel-body {
+      width: auto;
+      left: var(--fab-gap);
+      top: var(--menu-top); /* always as tall as it can be, also with short content */
+    }
+    /* the sections from the top, the last row (updated, version) at the bottom of the card */
+    .panel-body > details.points-box:has(+ .updated-row) {
+      margin-bottom: auto;
+    }
+  }
   .panel-body {
     position: fixed;
     right: var(--fab-gap);
     bottom: calc(var(--bar-bottom) + max(var(--bar-h, 62px), var(--fab-stack-h)) + 10px);
     width: min(360px, calc(100vw - 2 * var(--fab-gap)));
     max-height: calc(
-      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 62px), var(--fab-stack-h)) - 10px - 64px -
-        env(safe-area-inset-top)
+      var(--app-h, 100dvh) - var(--bar-bottom) - max(var(--bar-h, 62px), var(--fab-stack-h)) - 10px -
+        var(--menu-top)
     );
     box-sizing: border-box;
     background: var(--panel-solid);

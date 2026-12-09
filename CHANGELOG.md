@@ -3,6 +3,11 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc31
+
+- Menu sul telefono: la sfumatura in fondo alle sezioni arriva fino alla linea, senza più una striscia di testo che scorre sotto né lo scatto dopo l'apertura.
+- Menu sul telefono più grande: va dall'alto al basso e da un bordo all'altro, passando sopra la pillola del modello, con lo stesso margine su tutti i lati.
+
 ## v1.0.0-rc30
 
 - Aggiornamenti delle mappe di nuovo regolari: l'ultima versione di una libreria esterna bloccava la generazione del sito, che ora usa la versione precedente.
