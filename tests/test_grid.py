@@ -163,11 +163,56 @@ from app.sources import icon_2i, icon_d2  # noqa: E402
 
 def test_icon_d2_urls():
     run = _dt(2026, 11, 9, 12)
-    assert icon_d2.url(run, 24, get("tp")).endswith(
-        "/12/tot_prec/icon-d2_germany_regular-lat-lon_single-level_2026110912_024_2d_tot_prec.grib2.bz2")
-    assert icon_d2.url(run, 24, get("t850")).endswith(
-        "/12/t/icon-d2_germany_regular-lat-lon_pressure-level_2026110912_024_850_t.grib2.bz2")
+    root = "https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/p"
+    assert icon_d2.url(run, 24, get("tp")) == f"{root}/TOT_PREC/r/2026-11-09T12:00/s/PT024H00M.grib2"
+    assert icon_d2.url(run, 3, get("t850")) == f"{root}/T/lvt1/100/lv1/85000/r/2026-11-09T12:00/s/PT003H00M.grib2"
+    assert icon_d2.url(run, 48, get("hzero")).endswith("/HZEROCL/r/2026-11-09T12:00/s/PT048H00M.grib2")
+    assert icon_d2.file_url("CLAT", run, 0).endswith("/CLAT/r/2026-11-09T12:00/s/PT000H00M.grib2")
 
+
+
+def test_icon_d2_fetch_regrids_native_grid(monkeypatch, tmp_path):
+    """Native ICON grid: coordinates from CLAT/CLON of the run (once), nearest-cell remap, NaN outside."""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(icon_d2, "_regridders", {})
+    rng = np.random.default_rng(1)
+    lat, lon = rng.uniform(44, 47, 40000), rng.uniform(6, 9, 40000)
+    msg = lambda short, values, step="0-24": {"short_name": short, "step_range": step, "units": "kg m**-2",  # noqa: E731
+                                               "uuid": "abc", "grid_type": "unstructured_grid", "values": values}
+    payloads = {"/CLAT/": [msg("tlat", lat, "0")], "/CLON/": [msg("tlon", lon, "0")],
+                "/TOT_PREC/": [msg("tp", lat * 0 + 2.5)]}
+    seen = []
+
+    class Resp:
+        status_code = 200
+
+        def __init__(self, url):
+            self.content = url.encode()
+
+        def raise_for_status(self):
+            pass
+
+    class Client:
+        def get(self, url):
+            seen.append(url)
+            return Resp(url)
+
+    def decode(data):
+        return next(v for k, v in payloads.items() if k in data.decode())
+
+    monkeypatch.setattr(icon_d2, "decode_unstructured", decode)
+    box = BBox.parse("43,47,6,12")
+    run = _dt(2026, 12, 10, 3)
+    f = icon_d2.fetch(Client(), run, 24, get("tp"), box)
+    assert seen[0].endswith("/TOT_PREC/r/2026-12-10T03:00/s/PT024H00M.grib2")
+    assert any(u.endswith("/CLAT/r/2026-12-10T03:00/s/PT000H00M.grib2") for u in seen)
+    assert (f.lat0, f.lon0, f.dlat, f.dlon) == (43, 6, 0.02, 0.02)
+    assert np.isnan(f.values[:, f.lons() > 9.2]).all() and np.isnan(f.values[f.lats() < 43.9]).all()
+    assert np.nanmax(f.values) == np.nanmin(f.values) == pytest.approx(2.5)
+    seen.clear()
+    monkeypatch.setattr(icon_d2, "_regridders", {})  # regridder now from disk: no coordinates downloaded
+    icon_d2.fetch(Client(), run, 12, get("tp"), box)
+    assert len(seen) == 1
 
 def test_icon_2i_urls():
     run = _dt(2026, 11, 9, 12)
