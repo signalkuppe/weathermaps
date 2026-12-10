@@ -303,7 +303,10 @@ Keep the external token valid and check the cron service's execution history.
   licence. Rotated grid of 0.0091° (~1 km) remapped to ~1.6 km with the nearest point; wind components are already
   east/north. Precipitation and snow come hour by hour and are summed since the start of the run (small messages);
   snow is in metres of water. The 00 UTC run comes out about 8h30 after, the 12 UTC one about 9h after.
-- DWD: [ICON-D2 Open Data](https://opendata.dwd.de/weather/nwp/icon-d2/), regular 0.02° grid.
+- DWD: [ICON-D2 Open Data](https://opendata.dwd.de/weather/nwp/v1/m/icon-d2/) (the "v1" tree, one GRIB2 file per
+  parameter, level and step). Fields are on the native unstructured ICON grid and are remapped to a regular 0.02° grid
+  (nearest model point); the cell coordinates (CLAT/CLON of the run) are downloaded once into `DATA_DIR/static`. The
+  domain ends at ~43.4–43.6°N.
 - Météo-France: [AROME 0.025° packages](https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-025/), Licence
   Ouverte Etalab 2.0. Precipitation and snow (SP1 package, in 6-hour blocks): the GRIB2 headers are read and only the
   needed messages downloaded. Valid data end between 13°E (at 42°N) and 14.5°E (at 49°N).
