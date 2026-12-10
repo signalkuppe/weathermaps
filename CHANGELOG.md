@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0-rc32
+
+- ICON-D2 di nuovo aggiornato: il servizio meteo tedesco ha cambiato il modo in cui pubblica i dati e le mappe erano ferme al 3 dicembre. Ora a sud il modello arriva fino a circa 43,5°N.
+
 ## v1.0.0-rc31
 
 - Menu sul telefono: la sfumatura in fondo alle sezioni arriva fino alla linea, senza più una striscia di testo che scorre sotto né lo scatto dopo l'apertura.
