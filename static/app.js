@@ -713,6 +713,19 @@
       "tapHold",
     ])
       map[handler]?.disable();
+    // a finger already on the map: the next ones go to the map as well, even over a place or a sounding (otherwise the
+    // pinch was split between the map and the marker, and the map only moved)
+    const touchBox = m.getCanvasContainer();
+    const touchEnd = (e) => {
+      if (!e.touches.length) document.body.classList.remove("wm-native-touch");
+    };
+    touchBox.addEventListener(
+      "touchstart",
+      () => document.body.classList.add("wm-native-touch"),
+      { passive: true },
+    );
+    touchBox.addEventListener("touchend", touchEnd, { passive: true });
+    touchBox.addEventListener("touchcancel", touchEnd, { passive: true });
     m.touchZoomRotate.disableRotation();
     m.touchPitch.disable();
     m.keyboard.disableRotation();
