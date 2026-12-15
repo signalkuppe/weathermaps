@@ -3,6 +3,11 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.0
+
+- Prima versione stabile.
+- Ensemble di ECMWF AIFS nel livello extra Ensemble: con AIFS scelto come modello, una località o un punto della mappa apre i suoi spaghi (50 membri più il controllo, fino a 15 giorni, quattro corse al giorno), con la corsa ufficiale di AIFS in verde.
+
 ## v1.0.0-rc32
 
 - ICON-D2 di nuovo aggiornato: il servizio meteo tedesco ha cambiato il modo in cui pubblica i dati e le mappe erano ferme al 3 dicembre. Ora a sud il modello arriva fino a circa 43,5°N.
