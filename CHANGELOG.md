@@ -3,10 +3,14 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
-## v1.0.2
+## v1.0.3
 
 - iPhone: quando la mappa si ricarica da sola dopo uno zoom veloce, torna allo stesso zoom e allo stesso punto invece che alla vista iniziale; se capita due volte di fila si ricarica comunque invece di restare bloccata.
 - iPhone: le immagini condivise tornano nitide come prima.
+
+## v1.0.2
+
+- Condivisione: il pulsante per scaricare l'immagine non dà più errore se la mappa si stava ancora muovendo; se l'immagine non è pronta compare un avviso invece di non succedere nulla.
 
 ## v1.0.1
 
