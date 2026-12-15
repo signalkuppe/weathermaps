@@ -28,6 +28,20 @@
   }
   fixAppHeight();
   window.addEventListener("resize", fixAppHeight);
+  // iOS: Mapbox draws at window.devicePixelRatio and has no option to lower it (the "pixelRatio" option of the Map was
+  // ignored). At 3× a fast pinch in and out fills the GPU memory: the screen flickers and Safari drops the WebGL
+  // context, freezing the map. At 2× the difference is hardly visible and every framebuffer and tile texture takes
+  // less than half the memory. Set before Leaflet and Mapbox create their canvases; the whole page uses 2×.
+  if (IOS && (window.devicePixelRatio || 1) > 2) {
+    try {
+      Object.defineProperty(window, "devicePixelRatio", {
+        configurable: true,
+        get: () => 2,
+      });
+    } catch {
+      /* not redefinable: stays at 3× */
+    }
+  }
   // the start screen (index.html), kept to show it again before reloading for a new version of the app
   const STARTUP_HTML =
     document.getElementById("startup-loader")?.outerHTML || "";
@@ -713,6 +727,19 @@
       "tapHold",
     ])
       map[handler]?.disable();
+    // a finger already on the map: the next ones go to the map as well, even over a place or a sounding (otherwise the
+    // pinch was split between the map and the marker, and the map only moved)
+    const touchBox = m.getCanvasContainer();
+    const touchEnd = (e) => {
+      if (!e.touches.length) document.body.classList.remove("wm-native-touch");
+    };
+    touchBox.addEventListener(
+      "touchstart",
+      () => document.body.classList.add("wm-native-touch"),
+      { passive: true },
+    );
+    touchBox.addEventListener("touchend", touchEnd, { passive: true });
+    touchBox.addEventListener("touchcancel", touchEnd, { passive: true });
     m.touchZoomRotate.disableRotation();
     m.touchPitch.disable();
     m.keyboard.disableRotation();
@@ -742,19 +769,26 @@
       syncing = true;
       L.DomUtil.setTransform(pane, view.position);
       view = null;
-      const center = m.getCenter();
-      map.setView([center.lat, center.lng], m.getZoom() + 1, {
-        animate: false,
-      });
-      syncing = false;
-      document.body.classList.remove("wm-native-moving");
+      // even if a redraw at the new view fails: otherwise the sync stayed off and places and taps stayed disabled
+      try {
+        const center = m.getCenter();
+        map.setView([center.lat, center.lng], m.getZoom() + 1, {
+          animate: false,
+        });
+      } finally {
+        syncing = false;
+        document.body.classList.remove("wm-native-moving");
+      }
     });
     map.on("move", () => {
       if (syncing || view) return;
       const center = map.getCenter();
       syncing = true;
-      m.jumpTo({ center: [center.lng, center.lat], zoom: map.getZoom() - 1 });
-      syncing = false;
+      try {
+        m.jumpTo({ center: [center.lng, center.lat], zoom: map.getZoom() - 1 });
+      } finally {
+        syncing = false;
+      }
     });
     map.on("resize zoomlevelschange", () => {
       if (syncing) return;
@@ -887,36 +921,44 @@
       fadeDuration: 0, // no label fade: fewer frames to draw after each move
       language: "it",
     };
-    // iOS: fast pinch in/out loads tiles (and the DEM of the relief) of many zoom levels at once; at 3× pixel density
-    // the GPU memory peaks, the screen flickers and Safari can drop the WebGL context, freezing the map.
-    // At 2× the difference is hardly visible and every framebuffer and tile texture takes less than half the memory.
-    if (IOS) {
-      options.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      options.maxTileCacheSize = 80;
-    }
+    // iOS: fast pinch in/out loads tiles (and the DEM of the relief) of many zoom levels at once; fewer tiles kept
+    // (the 2× drawing is set at the top, see devicePixelRatio)
+    if (IOS) options.maxTileCacheSize = 80;
     try {
       glBase = new mapboxgl.Map(options);
     } catch {
       container.remove();
       return;
     }
-    // WebGL context lost (GPU memory pressure, mostly iOS): Mapbox redraws everything if the browser gives the
-    // context back; if it does not, the map stays frozen, so the page is reloaded (the view is in the URL hash).
-    let glLostTimer = null;
+    // WebGL context lost (GPU memory pressure, mostly iOS: fast pinch in and out, the screen flickers first). Even when
+    // Safari gives the context back, Mapbox (up to 3.37, fixed in 3.38) throws while drawing lines and labels after
+    // a loss in Safari, and the map stays frozen; with the reload cancelled by "webglcontextrestored" the app
+    // stayed blocked for good. So the page is always reloaded (the view is in the URL hash): right away if it is
+    // on screen, otherwise as soon as it comes back. Not twice within a minute, so a loss at every start cannot
+    // reload the page in a loop.
+    let glLost = false;
+    const GL_RELOAD_KEY = "weathermaps.glReload";
+    const glReload = () => {
+      if (!glLost || document.hidden) return;
+      try {
+        const last = Number(sessionStorage.getItem(GL_RELOAD_KEY)) || 0;
+        if (Date.now() - last < 60e3) return;
+        sessionStorage.setItem(GL_RELOAD_KEY, String(Date.now()));
+      } catch {
+        /* no sessionStorage: reload anyway */
+      }
+      location.reload();
+    };
     glBase.on("webglcontextlost", () => {
-      clearTimeout(glLostTimer);
-      glLostTimer = setTimeout(() => {
-        if (!document.hidden) location.reload();
-      }, 2500);
+      if (glLost) return;
+      glLost = true;
+      window.Sentry?.captureMessage("Mapbox: contesto WebGL perso", {
+        level: "warning",
+        tags: { standalone: String(navigator.standalone === true) },
+      });
+      setTimeout(glReload, 500); // a moment for Sentry to send the report
     });
-    glBase.on("webglcontextrestored", () => {
-      clearTimeout(glLostTimer);
-      glLostTimer = null;
-    });
-    document.addEventListener("visibilitychange", () => {
-      // lost while in the background: reload when the page comes back, if it was not restored meanwhile
-      if (!document.hidden && glLostTimer) location.reload();
-    });
+    document.addEventListener("visibilitychange", glReload);
     // Mapbox does not throw on HTTP errors, it emits "error" and only logs to the console, so Sentry never sees
     // them. A rejected token (401: invalid or revoked; 403: URL restriction or missing scope) leaves the map
     // without basemap: reported once per page and status, token removed from the URL. Other errors (a tile lost

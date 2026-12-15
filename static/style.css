@@ -3777,8 +3777,18 @@ body.no-data .wm-native-map canvas {
 .wm-native .leaflet-interactive {
   pointer-events: auto;
 }
-.wm-native-moving .leaflet-interactive {
+.wm-native-moving .leaflet-interactive,
+.wm-native-touch .leaflet-interactive {
   pointer-events: none;
+}
+/* no page zoom from a pinch over the map: a finger on a place, a sounding, a label or the place popup is not on the
+   Mapbox canvas, so iOS zoomed the whole page instead of the map (opened from the Home Screen there is no way back:
+   bar and panel off screen, the map seemed blocked). See connectMapbox in app.js */
+#map.wm-native,
+#map.wm-native *,
+.wm-mapbox-controls,
+.pt-pop {
+  touch-action: none;
 }
 .wm-native-moving #probe,
 .wm-native-moving .pt-pop,
