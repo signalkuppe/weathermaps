@@ -4742,6 +4742,39 @@
     return f.values[iy * nx + ix];
   }
 
+  /** Value as the smooth colour image draws it (wmRenderPixels in render.js): bilinear between the four cells around
+   *  the point, the nearest cell if one of them is missing. Same area as valueAt (null outside the grid). Places, ranking,
+   *  popup and tooltip read this one, so the circle has the colour of the map under it: a single cell above a
+   *  threshold surrounded by lower ones (e.g. 100.7 mm among cells of 60-90) is a dot of 1-2 km in the smooth image,
+   *  and with the cell value the circle was grey on a purple map. */
+  function interpAt(f, lat, lon) {
+    const { lat0, lon0, dlat, dlon, nx, ny } = f.grid;
+    const gx = (lon - lon0) / dlon;
+    const gy = (lat - lat0) / dlat;
+    if (Math.round(gx) < 0 || Math.round(gy) < 0 || Math.round(gx) >= nx || Math.round(gy) >= ny)
+      return null;
+    const fx = Math.min(Math.max(gx, 0), nx - 1);
+    const fy = Math.min(Math.max(gy, 0), ny - 1);
+    const x0 = Math.floor(fx),
+      y0 = Math.floor(fy);
+    const x1 = Math.min(x0 + 1, nx - 1),
+      y1 = Math.min(y0 + 1, ny - 1);
+    const tx = fx - x0,
+      ty = fy - y0;
+    const a = f.values[y0 * nx + x0],
+      b = f.values[y0 * nx + x1],
+      c = f.values[y1 * nx + x0],
+      d = f.values[y1 * nx + x1];
+    if (a == null || b == null || c == null || d == null)
+      return f.values[Math.round(fy) * nx + Math.round(fx)];
+    return (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+  }
+
+  /** Value of the field shown at the point, as its colour on the map: interpolated, or the cell with "Celle nette". */
+  function mapValueAt(f, lat, lon) {
+    return crispNow() ? valueAt(f, lat, lon) : interpAt(f, lat, lon);
+  }
+
   function loadPlaces() {
     try {
       const d = JSON.parse(localStorage.getItem(PLACES_KEY) || "null");
@@ -5377,7 +5410,7 @@
     const color = colorizer(variable().scale);
     const values = [];
     pts.forEach((p, i) => {
-      const v = current ? valueAt(current, p.lat, p.lon) : null;
+      const v = current ? mapValueAt(current, p.lat, p.lon) : null;
       const text = v == null ? "" : v.toFixed(dec); // without a value no dashes: the label is hidden
       const c = v == null ? null : color(v);
       const el = pointMarkers[i].getElement();
@@ -5516,7 +5549,7 @@
         /[&<>"]/g,
         (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
       );
-    const val = current ? valueAt(current, p.lat, p.lon) : null;
+    const val = current ? mapValueAt(current, p.lat, p.lon) : null;
     const modeLabel = modePhrase() ? ` ${modePhrase()}` : "";
     const rows = [
       [
@@ -9617,7 +9650,7 @@
       return;
     } // outside the data: no tooltip
     else {
-      const v = current.values[iy * nx + ix];
+      const v = mapValueAt(current, e.latlng.lat, e.latlng.lng); // as the colour under the pointer
       if (v == null) {
         ui.probe.hidden = true;
         return;
@@ -9704,7 +9737,7 @@
    *  extra fields ("12.4 mm · vento 10 m 25 km/h da SO"); "" without data. */
   function pointValueText(ll) {
     if (!current || state.extra !== "none") return "";
-    const v = valueAt(current, ll.lat, ll.lng);
+    const v = mapValueAt(current, ll.lat, ll.lng);
     if (v == null) return "";
     let t = `${v.toFixed(variable().decimals)} ${current.units}`;
     const d = current.u ? windDirAt(current, ll.lat, ll.lng) : null;
@@ -10220,6 +10253,7 @@
   ui.crisp.addEventListener("change", () => {
     state.crisp = ui.crisp.checked;
     if (current) draw(current);
+    renderPoints(); // the places read the cell or the interpolated value, like the colours (mapValueAt)
     writeHash();
     saveSettings();
   });

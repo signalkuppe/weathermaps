@@ -108,7 +108,7 @@ def _through_server(tmp_path, model, var_id, fixture, step, extra=()):
     return chosen, client
 
 
-def _page(tmp_path, field_json, var, points, pixels):
+def _page(tmp_path, field_json, var, points, pixels, centres=()):
     """Page side (node): decoding, values, tooltip texts and pixel colours."""
     binp = tmp_path / "field.bin"
     binp.write_bytes(packed.pack(field_json))
@@ -121,6 +121,7 @@ def _page(tmp_path, field_json, var, points, pixels):
                 "scale": var["scale"],
                 "points": [{"lat": a, "lon": b} for a, b in points],
                 "pixels": pixels,
+                "centres": [list(c) for c in centres],
             }
         )
     )
@@ -232,3 +233,53 @@ def test_interval_between_two_steps_matches_grib_difference(tmp_path):
     tol = 10 ** -var.decimals + 1e-6  # two rounded values
     for name, a, b, got in zip(CITIES, tot24, tot3, out["values"]):
         assert got == pytest.approx(max(0.0, a - b), abs=tol), f"{name}: tooltip {got}, GRIB {a} - {b}"
+
+
+def _bilinear(field_json, lat, lon):
+    """Bilinear value between the four cells around the point, computed here (like render.js)."""
+    g = field_json["grid"]
+    vals = np.asarray([np.nan if v is None else v for v in field_json["values"]], dtype=np.float64).reshape(g["ny"], g["nx"])
+    fx = min(max((lon - g["lon0"]) / g["dlon"], 0), g["nx"] - 1)
+    fy = min(max((lat - g["lat0"]) / g["dlat"], 0), g["ny"] - 1)
+    x0, y0 = int(fx), int(fy)
+    x1, y1 = min(x0 + 1, g["nx"] - 1), min(y0 + 1, g["ny"] - 1)
+    tx, ty = fx - x0, fy - y0
+    top = vals[y0, x0] * (1 - tx) + vals[y0, x1] * tx
+    bot = vals[y1, x0] * (1 - tx) + vals[y1, x1] * tx
+    return top * (1 - ty) + bot * ty
+
+
+@pytest.mark.parametrize(("model", "var_id", "fixture", "step"), CASES, ids=[f"{m}-{v}" for m, v, _, _ in CASES])
+def test_place_value_has_the_colour_of_the_smooth_map(tmp_path, model, var_id, fixture, step):
+    """Smooth colours (default): the value of places and tooltip is the interpolated one, so the circle has the colour
+    of the map under it (GFS 15/12 06Z: Milano cell 100.7 mm, grey, among cells of 62-91; on the map it was purple)."""
+    chosen, client = _through_server(tmp_path, model, var_id, fixture, step)
+    with client:
+        page_var = next(x for x in client.get("/api/meta").json()["variables"] if x["id"] == var_id)
+        field_json = client.get("/api/field", params={"model": model, "var": var_id, "run": RUN, "step": step}).json()
+
+    points = list(CITIES.values())
+    upscale = max(2, math.ceil(1100 / field_json["grid"]["nx"]))
+    geo = _image_geometry(field_json["grid"], upscale)
+    pix = [_pixel_of(lat, lon, geo) for lat, lon in points]
+    out = _page(tmp_path, field_json, page_var, points, [p for p, _ in pix], [c for _, c in pix])
+
+    for name, (lat, lon), got in zip(CITIES, points, out["interp"]):
+        assert got == pytest.approx(_bilinear(field_json, lat, lon), abs=1e-6), name
+    for name, v, got in zip(CITIES, out["centres"], out["rgbaSmooth"]):
+        want = _color(page_var["scale"], float(v))
+        assert all(abs(a - b) <= 3 for a, b in zip(got, want)), f"{name}: pixel {got}, atteso {want} per {v}"
+
+
+def test_interp_isolated_peak_like_milano(tmp_path):
+    """A single cell above 100 mm among lower ones: in the cell centre the cell value, on the place the interpolation."""
+    grid = {"lat0": 45.0, "lon0": 9.0, "dlat": 0.25, "dlon": 0.25, "ny": 3, "nx": 3}
+    vals = [74.3, 83.1, 62.3, 81.9, 100.7, 88.6, 81.1, 87.7, 91.1]  # Milano and its neighbours, rows from the south
+    field_json = {"grid": grid, "values": vals, "units": "mm", "var": "tp", "model": "gfs", "run": RUN, "step": 144,
+                  "mode": "interval", "max": 100.7, "min": 62.3}
+    page_var = {"decimals": 1, "scale": {"thresholds": [0, 100], "colors": ["#000000", "#ffffff"]}}
+    # cell centre, then Milano (same offset as from the real cell centre, 45.5N 9.25E)
+    out = _page(tmp_path, field_json, page_var, [(45.25, 9.25), (45.214, 9.19)], [])
+    assert out["values"][0] == pytest.approx(100.7)
+    assert out["interp"][0] == pytest.approx(100.7)
+    assert out["interp"][1] < 100  # where the city is, the smooth map is below 100

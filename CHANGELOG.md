@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.1
+
+- Il valore delle località e del tooltip è ora quello della mappa: con i colori sfumati è interpolato come i colori, quindi il pallino ha sempre il colore che ha sotto. Prima era quello della cella più vicina e, per esempio, Milano risultava a 100,7 mm (grigio) su una mappa viola. Con "Celle nette" attivo resta il valore della cella.
+
 ## v1.0.0
 
 - Prima versione stabile.
