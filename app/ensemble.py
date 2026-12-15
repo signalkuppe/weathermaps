@@ -1,7 +1,7 @@
-"""GFS and ECMWF ensembles: the "spaghetti" plots of a place on the synoptic chart.
+"""GFS, ECMWF and ECMWF AIFS ensembles: the "spaghetti" plots of a place on the synoptic chart.
 
-Temperature at 850 hPa and 6-hourly precipitation, one value per member, only over our area (BBOX): GFS for all four
-runs (00, 06, 12, 18 UTC), ECMWF for the 00 and 12 UTC runs (its 06/18 runs stop at +144h). They are stored in the Store as extra models (not in the model menu), with fields
+Temperature at 850 hPa and 6-hourly precipitation, one value per member, only over our area (BBOX): GFS and AIFS for
+all four runs (00, 06, 12, 18 UTC), ECMWF for the 00 and 12 UTC runs (its 06/18 runs stop at +144h). They are stored in the Store as extra models (not in the model menu), with fields
 "t850.<member>" and "tp.<member>"; the latest complete run is kept (plus the incoming one).
 
 - GFS (GEFS 0.5°, NOAA open data on AWS, noaa-gefs-pds): control c00 and 30 members p01...p30, up to +384h. One file
@@ -11,9 +11,13 @@ runs (00, 06, 12, 18 UTC), ECMWF for the 00 and 12 UTC runs (its 06/18 runs stop
   file per step with all members: the index is read and then, for each field, the block of the 50 members (they are
   one after the other). Precipitation is accumulated since the start of the run, in metres: in the points for the
   page it becomes 6-hourly (difference between steps).
+- AIFS (AIFS ENS 0.25°, ECMWF open data, machine-learning ensemble): control "cf" and 50 perturbed members, all four
+  runs up to +360h. Two files per step, the control ("-cf") and the members ("-pf"); in the members' file the records
+  of a field are scattered, so each member is one range request. Precipitation is accumulated since the start, already
+  in mm (kg m**-2).
 
 With each ensemble run the operational run of the same cycle (the deterministic GFS 0.25° or ECMWF IFS 0.25°) is
-downloaded too, only the same two fields and over the whole range (the maps stop at +192h): stored as the extra member
+(the deterministic AIFS for AIFS) is downloaded too, only the same two fields and over the whole range (the maps stop at +192h): stored as the extra member
 "op" (fields "t850.op", "tp.op"), on its own grid, and read at the cell nearest to the requested location,
 independently of the ensemble grid. Static exports include separate operational point files. It is not needed for a
 run to be complete: if it is missing the spaghetti are drawn without it.
@@ -33,7 +37,7 @@ import httpx
 import numpy as np
 
 from .grid import Field, crop, decode_grib
-from .sources import ModelInfo, NotAvailable, make_client, run_id
+from .sources import ModelInfo, NotAvailable, aifs, make_client, run_id
 from .store import Store
 
 log = logging.getLogger("weathermaps.ensemble")
@@ -239,6 +243,20 @@ def _blocks(recs: dict[str, tuple[int, int]]) -> list[tuple[int, int, list[str]]
     return out
 
 
+def _read_members(client: httpx.Client, base: str, records: dict[str, dict[str, tuple[int, int]]],
+                  members: tuple[str, ...], store: Store) -> list[tuple[str, str, Field]]:
+    """The members' fields of one GRIB file, reading together the members that are contiguous."""
+    fields: list[tuple[str, str, Field]] = []
+    for var, recs in records.items():
+        for a, b, block in _blocks({m: recs[m] for m in members}):
+            resp = _get(client, base + ".grib2", headers={"Range": f"bytes={a}-{b}"})
+            resp.raise_for_status()
+            for m in block:
+                off, length = recs[m]
+                fields.append((var, m, _field(resp.content[off - a: off - a + length], var, store)))
+    return fields
+
+
 def _ecens_download(client: httpx.Client, run: datetime, rid: str, store: Store, src: Source) -> tuple[int, int]:
     def step_job(step: int) -> tuple[int, int]:
         if all(store.has(src.store_id, rid, _var(v, m), step) for v in VARS for m in src.members):
@@ -249,21 +267,53 @@ def _ecens_download(client: httpx.Client, run: datetime, rid: str, store: Store,
             if idx.status_code == 404:
                 return 0, 0  # step not published yet
             idx.raise_for_status()
-            records = ecens_records(idx.text, src.members)
-            fields: list[tuple[str, str, Field]] = []
-            for var, recs in records.items():
-                for a, b, members in _blocks({m: recs[m] for m in src.members}):
-                    resp = _get(client, base + ".grib2", headers={"Range": f"bytes={a}-{b}"})
-                    resp.raise_for_status()
-                    for m in members:
-                        off, length = recs[m]
-                        fields.append((var, m, _field(resp.content[off - a: off - a + length], var, store)))
+            fields = _read_members(client, base, ecens_records(idx.text, src.members), src.members, store)
         except Exception as exc:  # noqa: BLE001
             log.error("ENS %s +%dh: %s", rid, step, exc)
             return 0, 1
         for var, m, f in fields:
             if var == "tp":
                 f.values = f.values * 1000.0  # metres -> mm
+            store.save(src.store_id, rid, _var(var, m), step, f)
+        return 1, 0
+
+    got = errors = 0
+    with ThreadPoolExecutor(max_workers=ECENS_WORKERS) as pool:
+        for g, e in pool.map(step_job, src.steps):
+            got, errors = got + g, errors + e
+    return got, errors
+
+
+# ---------- ECMWF AIFS: AIFS ENS 0.25°, per step one file for the control (cf) and one for the 50 members (pf)
+
+AIFS_ENS_CONTROL = "cf"
+
+
+def aifs_ens_url(run: datetime, step: int, kind: str) -> str:
+    return (f"{ECENS_ROOT}/{run:%Y%m%d}/{run.hour:02d}z/aifs-ens/0p25/enfo/"
+            f"{run:%Y%m%d%H}0000-{step}h-enfo-{kind}")
+
+
+def _aifs_ens_download(client: httpx.Client, run: datetime, rid: str, store: Store, src: Source) -> tuple[int, int]:
+    perturbed = tuple(m for m in src.members if m != AIFS_ENS_CONTROL)
+
+    def step_job(step: int) -> tuple[int, int]:
+        if all(store.has(src.store_id, rid, _var(v, m), step) for v in VARS for m in src.members):
+            return 0, 0
+        try:
+            pf, cf = aifs_ens_url(run, step, "pf"), aifs_ens_url(run, step, "cf")
+            idx_pf, idx_cf = _get(client, pf + ".index"), _get(client, cf + ".index")
+            if idx_pf.status_code == 404 or idx_cf.status_code == 404:
+                return 0, 0  # step not published yet
+            idx_pf.raise_for_status()
+            idx_cf.raise_for_status()
+            fields = _read_members(client, pf, ecens_records(idx_pf.text, perturbed), perturbed, store)
+            control = {v: {AIFS_ENS_CONTROL: rec} for v, rec in ecmwf_op_records(idx_cf.text).items()}
+            fields += _read_members(client, cf, control, (AIFS_ENS_CONTROL,), store)
+        except Exception as exc:  # noqa: BLE001
+            log.error("AIFS ENS %s +%dh: %s", rid, step, exc)
+            return 0, 1
+        for var, m, f in fields:  # precipitation already in mm (kg m**-2)
             store.save(src.store_id, rid, _var(var, m), step, f)
         return 1, 0
 
@@ -297,12 +347,13 @@ def ecmwf_op_records(index_text: str) -> dict[str, tuple[int, int]]:
     return out
 
 
-def _ecmwf_op_download(client: httpx.Client, run: datetime, rid: str, store: Store, src: Source) -> tuple[int, int]:
+def _ecmwf_op_download(client: httpx.Client, run: datetime, rid: str, store: Store, src: Source,
+                       url: Callable = ecmwf_op_url, tp_scale: float = 1000.0, name: str = "ECMWF op") -> tuple[int, int]:
     def step_job(step: int) -> tuple[int, int]:
         if all(store.has(src.store_id, rid, _var(v, OP), step) for v in VARS):
             return 0, 0
         try:
-            base = ecmwf_op_url(run, step)
+            base = url(run, step)
             idx = _get(client, base + ".index")
             if idx.status_code == 404:
                 return 0, 0  # not published yet
@@ -313,15 +364,20 @@ def _ecmwf_op_download(client: httpx.Client, run: datetime, rid: str, store: Sto
                 resp.raise_for_status()
                 fields[var] = _field(resp.content, var, store)
         except Exception as exc:  # noqa: BLE001
-            log.error("ECMWF op %s +%dh: %s", rid, step, exc)
+            log.error("%s %s +%dh: %s", name, rid, step, exc)
             return 0, 1
         for var, f in fields.items():
             if var == "tp":
-                f.values = f.values * 1000.0  # metres -> mm (accumulated since the start, like the members)
+                f.values = f.values * tp_scale  # to mm (accumulated since the start, like the members)
             store.save(src.store_id, rid, _var(var, OP), step, f)
         return 1, 0
 
     return _pool(step_job, src.steps)
+
+
+def _aifs_op_download(client: httpx.Client, run: datetime, rid: str, store: Store, src: Source) -> tuple[int, int]:
+    """Deterministic AIFS (aifs-single), up to +360h for all four runs; precipitation already in mm."""
+    return _ecmwf_op_download(client, run, rid, store, src, url=aifs.base_url, tp_scale=1.0, name="AIFS op")
 
 
 SOURCES: dict[str, Source] = {
@@ -337,6 +393,13 @@ SOURCES: dict[str, Source] = {
         info=ModelInfo(id="ecens", label="ENS", resolution=0.25, cycles=(0, 12), delay_hours=8, max_step=360),  # 06/18: +144h only
         control=None, tp_cumulative=True, download=_ecens_download, op_download=_ecmwf_op_download,
     ),
+    "aifs": Source(
+        model="aifs", store_id="aifsens", label="Ensemble ECMWF AIFS 0,25°",
+        members=(AIFS_ENS_CONTROL,) + tuple(f"{i:02d}" for i in range(1, 51)), steps=tuple(range(6, 361, 6)),
+        info=ModelInfo(id="aifsens", label="AIFS ENS", resolution=0.25, cycles=(0, 6, 12, 18), delay_hours=6,
+                       max_step=360),
+        control=AIFS_ENS_CONTROL, tp_cumulative=True, download=_aifs_ens_download, op_download=_aifs_op_download,
+    ),
 }
 STORE_IDS = {s.store_id: s for s in SOURCES.values()}
 _locks = {k: threading.Lock() for k in SOURCES}
@@ -351,7 +414,7 @@ def latest_complete(store: Store, src: Source) -> str | None:
 
 
 def update(model: str, store: Store | None = None, now: datetime | None = None) -> dict:
-    """Downloads what is missing from the latest ensemble runs of `model` ("gfs" or "ecmwf"). Idempotent."""
+    """Downloads what is missing from the latest ensemble runs of `model` ("gfs", "ecmwf" or "aifs"). Idempotent."""
     src = SOURCES[model]
     if not _locks[model].acquire(blocking=False):
         return {"model": src.store_id, "skipped": True}
@@ -528,7 +591,7 @@ def all_operational_points(store: Store):
                 yield model, rid, iy, ix, _op_at(op, lat, lon)
 
 
-if __name__ == "__main__":  # python -m app.ensemble [gfs|ecmwf]: downloads the latest runs
+if __name__ == "__main__":  # python -m app.ensemble [gfs|ecmwf|aifs]: downloads the latest runs
     import sys
 
     logging.basicConfig(level=logging.INFO)

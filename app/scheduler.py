@@ -45,7 +45,7 @@ def start(store: Store) -> BackgroundScheduler:
         max_instances=1,
         coalesce=True,
     )
-    # GFS and ECMWF ensembles (place spaghetti plots on the synoptic chart)
+    # GFS, ECMWF and AIFS ensembles (place spaghetti plots on the synoptic chart)
     for model, src in ensemble.SOURCES.items():
         sched.add_job(
             ensemble.update,

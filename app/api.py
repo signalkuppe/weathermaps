@@ -72,7 +72,7 @@ def meta(request: Request):
             "sentry_dsn": os.environ.get("SENTRY_DSN", "").strip(),
             # meteograms available (Grafico and Multimodel buttons); the series grids are in runs.json
             "series": {"layers": ["native", "smooth"]},
-            # GFS and ECMWF ensembles for the place spaghetti plots on the synoptic chart ({model: ...})
+            # GFS, ECMWF and AIFS ensembles for the place spaghetti plots on the synoptic chart ({model: ...})
             "ensemble": ensemble.info(store),
             "models": [m.as_dict() for m in MODELS.values()],
             "variables": [_with_steps(v) for v in variables.menu()],

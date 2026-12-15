@@ -1,6 +1,6 @@
 """Fills DATA_DIR by downloading the latest runs of all models, then exits.
 
-Usage:  python scripts/fetch_once.py [gfs|ecmwf|gefs|ecens|soundings ...]   (gefs, ecens = ensembles, see
+Usage:  python scripts/fetch_once.py [gfs|ecmwf|gefs|ecens|aifsens|soundings ...]   (gefs, ecens, aifsens = ensembles, see
         app/ensemble.py; soundings = observed soundings, app/soundings.py)
 """
 from __future__ import annotations
@@ -22,7 +22,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 
 
 def main(argv: list[str]) -> int:
-    ens = {s.store_id: m for m, s in ensemble.SOURCES.items()}  # "gefs" -> "gfs", "ecens" -> "ecmwf"
+    ens = {s.store_id: m for m, s in ensemble.SOURCES.items()}  # "gefs" -> "gfs", "ecens" -> "ecmwf", "aifsens" -> "aifs"
     models = [m for m in argv if m not in ens and m != "soundings"] or (list(SOURCES) if not argv else [])
     store = Store()
     store.purge_other_bboxes()
