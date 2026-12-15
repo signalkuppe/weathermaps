@@ -12,7 +12,7 @@ Produces in OUT_DIR:
   data/series/{model}/{run}/{grid}/{row}_{column}.bin   meteograms in tiles, compact format: precipitation and
                                                snow on the model grid ("native"), the rest on a regular grid
                                                ("smooth"); the grids are in runs.json (app/series.py)
-  data/ensemble/{model}/{run}/{row}_{column}.json  GFS and ECMWF ensemble spaghetti, one point (app/ensemble.py)
+  data/ensemble/{model}/{run}/{row}_{column}.json  GFS, ECMWF and AIFS ensemble spaghetti, one point (app/ensemble.py)
     data/ensemble/{model}/{run}/op/{row}_{column}.json  operational run on its native grid
   data/soundings/index.json, {station}/{YYYYMMDDHH}.json  observed soundings (app/soundings.py)
 
@@ -203,7 +203,7 @@ def main(out_dir: Path) -> int:
                         body.update(var=vec["id"], u=fu["values"], v=fv["values"])
                         size += write_bin(out_dir / "data" / "field" / model / vec["id"] / run / f"{step}.bin", body)
                         files += 1
-        # GFS and ECMWF ensemble spaghetti: one file per point of their grid (see app/ensemble.py)
+        # GFS, ECMWF and AIFS ensemble spaghetti: one file per point of their grid (see app/ensemble.py)
         nens = 0
         for model, iy, ix, body in ensemble.all_points(store):
             size += write_json_gz(out_dir / "data" / "ensemble" / model / body["run"] / f"{iy}_{ix}.json", body)

@@ -7122,7 +7122,7 @@
       return;
     }
     if (ensemble)
-      // spaghetti: only the models with the ensemble (GFS, ECMWF)
+      // spaghetti: only the models with the ensemble (GFS, ECMWF, AIFS)
       fillModelSelect(
         meta.models.filter((m) => meta.ensemble?.[m.id]),
         model,
@@ -7406,7 +7406,7 @@
     const title = chartUi.title.textContent;
     const subtitle =
       chartData.ensemble || chartData.multi || chartData.sounding
-        ? chartUi.details.textContent // already says "Ensemble GFS/ECMWF" or "Modelli a confronto"
+        ? chartUi.details.textContent // already says "Ensemble GFS/ECMWF/AIFS" or "Modelli a confronto"
         : `${meta.models.find((entry) => entry.id === model)?.label || model} · ${chartUi.details.textContent}`;
     // 4:5 portrait image (2160 × 2700 px): full format on Instagram, whole in chats; the panels stretch.
     // Drawn on 800 × 1000 points scaled up 2.7 times: texts smaller than in the page on the phone and taller panels,

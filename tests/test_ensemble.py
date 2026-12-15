@@ -173,3 +173,66 @@ def test_ecmwf_operational_precipitation_from_accumulated(tmp_path: Path):
                                                              lon0=9, dlat=0.5, dlon=0.5))
     d = ensemble.point_series(store, "ecmwf", 45.5, 10)
     assert d["op"]["tp"][:4] == [3.0, 3.0, None, None] and d["op"]["tp"][4] is None
+
+
+def test_aifs_ensemble_control_and_scattered_members(tmp_path: Path, monkeypatch):
+    """AIFS ENS: the control from the "-cf" file, the 50 members from "-pf" (records scattered: one request each),
+    precipitation already in mm; the deterministic AIFS as the operational run."""
+    import httpx
+
+    from app.sources import aifs
+
+    AI = ensemble.SOURCES["aifs"]
+    assert AI.members[0] == AI.control == "cf" and len(AI.members) == 51 and AI.info.cycles == (0, 6, 12, 18)
+
+    def body(records):
+        """Index (JSON lines) and file whose bytes, at each record's offset, are 'GRIB<value>' padded to 16 bytes."""
+        data, lines = bytearray(), []
+        for rec, value in records:
+            rec["_offset"], rec["_length"] = len(data), 16
+            data += f"GRIB{value}".ljust(16).encode()
+            data += b"x" * 7  # other fields in between: the members are not contiguous
+            lines.append(json.dumps(rec))
+        return "\n".join(lines), bytes(data)
+
+    files = {}
+    for kind in ("pf", "cf", "op"):
+        recs = []
+        for m in range(1, 51) if kind == "pf" else [0]:
+            extra = {"type": kind, "number": str(m)} if kind == "pf" else {"type": kind}
+            recs.append(({"param": "t", "levelist": "850", "levtype": "pl", **extra}, 300 + m))
+            recs.append(({"param": "tp", "levtype": "sfc", **extra}, 2.5 + m + (100 if kind == "op" else 0)))
+        files[kind] = body(sorted(recs, key=lambda r: -r[1]))  # out of order in the file
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        kind = "op" if "aifs-single" in url else url.rsplit("-", 1)[1].split(".")[0]
+        assert ("aifs-ens/0p25/enfo" in url) == (kind != "op")
+        index, data = files[kind]
+        if url.endswith(".index"):
+            return httpx.Response(200, text=index)
+        a, b = (int(x) for x in request.headers["Range"].removeprefix("bytes=").split("-"))
+        return httpx.Response(206, content=data[a:b + 1])
+
+    def fake_field(data, var, store):
+        value = float(data[4:].decode().strip())
+        return Field(values=np.full((2, 2), value - (273.15 if var == "t850" else 0), np.float32),
+                     lat0=45, lon0=9, dlat=0.25, dlon=0.25)
+
+    monkeypatch.setattr(ensemble, "_field", fake_field)
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    run = ensemble.datetime(2026, 12, 14, 6)
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        assert ensemble._aifs_ens_download(client, run, "2026121406", store, AI) == (len(AI.steps), 0)
+        assert ensemble._aifs_op_download(client, run, "2026121406", store, AI) == (len(AI.steps), 0)
+    assert ensemble.is_complete(store, AI, "2026121406")
+    t, _ = store.load(AI.store_id, "2026121406", "t850.cf", 6)
+    assert t[0, 0] == pytest.approx(300 - 273.15, abs=1e-3)
+    assert store.load(AI.store_id, "2026121406", "t850.37", 6)[0][0, 0] == pytest.approx(337 - 273.15, abs=1e-3)
+    assert store.load(AI.store_id, "2026121406", "tp.37", 6)[0][0, 0] == pytest.approx(39.5)  # mm, not ×1000
+    assert store.load(AI.store_id, "2026121406", "tp.op", 6)[0][0, 0] == pytest.approx(102.5)
+    assert aifs.base_url(run, 6).endswith("aifs-single/0p25/oper/20261214060000-6h-oper-fc")
+    d = ensemble.point_series(store, "aifs", 45, 9)
+    assert d["control"] == "cf" and d["steps"][-1] == 360
+    assert d["tp"][37][:2] == [39.5, 0.0]  # accumulated: 6-hourly from the second step on
+    assert d["op"]["tp"][:2] == [102.5, 0.0]
