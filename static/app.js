@@ -28,6 +28,20 @@
   }
   fixAppHeight();
   window.addEventListener("resize", fixAppHeight);
+  // iOS: Mapbox draws at window.devicePixelRatio and has no option to lower it (the "pixelRatio" option of the Map was
+  // ignored). At 3× a fast pinch in and out fills the GPU memory: the screen flickers and Safari drops the WebGL
+  // context, freezing the map. At 2× the difference is hardly visible and every framebuffer and tile texture takes
+  // less than half the memory. Set before Leaflet and Mapbox create their canvases; the whole page uses 2×.
+  if (IOS && (window.devicePixelRatio || 1) > 2) {
+    try {
+      Object.defineProperty(window, "devicePixelRatio", {
+        configurable: true,
+        get: () => 2,
+      });
+    } catch {
+      /* not redefinable: stays at 3× */
+    }
+  }
   // the start screen (index.html), kept to show it again before reloading for a new version of the app
   const STARTUP_HTML =
     document.getElementById("startup-loader")?.outerHTML || "";
@@ -755,19 +769,26 @@
       syncing = true;
       L.DomUtil.setTransform(pane, view.position);
       view = null;
-      const center = m.getCenter();
-      map.setView([center.lat, center.lng], m.getZoom() + 1, {
-        animate: false,
-      });
-      syncing = false;
-      document.body.classList.remove("wm-native-moving");
+      // even if a redraw at the new view fails: otherwise the sync stayed off and places and taps stayed disabled
+      try {
+        const center = m.getCenter();
+        map.setView([center.lat, center.lng], m.getZoom() + 1, {
+          animate: false,
+        });
+      } finally {
+        syncing = false;
+        document.body.classList.remove("wm-native-moving");
+      }
     });
     map.on("move", () => {
       if (syncing || view) return;
       const center = map.getCenter();
       syncing = true;
-      m.jumpTo({ center: [center.lng, center.lat], zoom: map.getZoom() - 1 });
-      syncing = false;
+      try {
+        m.jumpTo({ center: [center.lng, center.lat], zoom: map.getZoom() - 1 });
+      } finally {
+        syncing = false;
+      }
     });
     map.on("resize zoomlevelschange", () => {
       if (syncing) return;
@@ -900,13 +921,9 @@
       fadeDuration: 0, // no label fade: fewer frames to draw after each move
       language: "it",
     };
-    // iOS: fast pinch in/out loads tiles (and the DEM of the relief) of many zoom levels at once; at 3× pixel density
-    // the GPU memory peaks, the screen flickers and Safari can drop the WebGL context, freezing the map.
-    // At 2× the difference is hardly visible and every framebuffer and tile texture takes less than half the memory.
-    if (IOS) {
-      options.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-      options.maxTileCacheSize = 80;
-    }
+    // iOS: fast pinch in/out loads tiles (and the DEM of the relief) of many zoom levels at once; fewer tiles kept
+    // (the 2× drawing is set at the top, see devicePixelRatio)
+    if (IOS) options.maxTileCacheSize = 80;
     try {
       glBase = new mapboxgl.Map(options);
     } catch {
