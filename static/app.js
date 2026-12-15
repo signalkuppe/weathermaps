@@ -6426,6 +6426,7 @@
         renderOut();
         outCanvas.toBlob(
           (blob) => {
+            if (!blob) return res(null); // canvas not encodable (e.g. out of memory)
             shareFile = new File([blob], crop.texts.name, {
               type: "image/jpeg",
             });
@@ -6437,11 +6438,16 @@
       });
     });
   }
+  /** The image to share or download. A preparation overtaken by a newer one (the map moved, or the
+   *  timer started its own) gives nothing: try again a few times, then report it instead of passing null on. */
   async function readyShareFile() {
-    if (shareFile) return shareFile;
-    clearTimeout(fileTimer);
-    if (live.on) return livePrepare();
-    return makeShareFile();
+    for (let i = 0; i < 4; i++) {
+      if (shareFile) return shareFile;
+      clearTimeout(fileTimer);
+      const file = live.on ? await livePrepare() : await makeShareFile();
+      if (file) return file;
+    }
+    throw new Error("immagine non ancora pronta, riprova");
   }
 
   // model flag for the image header: the same flag-icons SVG used in the page (read from the
@@ -6615,7 +6621,7 @@
     const blob = await new Promise((res) =>
       outCanvas.toBlob(res, "image/jpeg", 0.9),
     );
-    if (my !== live.seq || !live.on) return shareFile;
+    if (my !== live.seq || !live.on || !blob) return shareFile;
     shareFile = new File([blob], crop.texts.name, { type: "image/jpeg" });
     return shareFile;
   }
@@ -6798,19 +6804,19 @@
   }
 
   async function downloadShareFile() {
-    await readyShareFile();
+    const file = await readyShareFile();
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(shareFile);
-    a.download = shareFile.name;
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
 
   /** Native sharing of the file only (phone: menu with WhatsApp and other apps); otherwise it downloads it. */
   async function sendShare() {
-    await readyShareFile();
+    const file = await readyShareFile();
     // only the image, without text or link: model, run and time are already written on it
-    const data = { files: [shareFile] };
+    const data = { files: [file] };
     if (navigator.canShare?.(data)) {
       try {
         await navigator.share(data);
@@ -6855,8 +6861,12 @@
       toast(`Condivisione non riuscita: ${e.message}`);
     }
   });
-  shareUi.download.addEventListener("click", () => {
-    downloadShareFile();
+  shareUi.download.addEventListener("click", async () => {
+    try {
+      await downloadShareFile();
+    } catch (e) {
+      toast(`Download non riuscito: ${e.message}`);
+    }
   });
   shareUi.close.addEventListener("click", closeShare);
 
