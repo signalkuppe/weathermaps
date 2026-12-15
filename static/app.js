@@ -913,23 +913,35 @@
       container.remove();
       return;
     }
-    // WebGL context lost (GPU memory pressure, mostly iOS): Mapbox redraws everything if the browser gives the
-    // context back; if it does not, the map stays frozen, so the page is reloaded (the view is in the URL hash).
-    let glLostTimer = null;
+    // WebGL context lost (GPU memory pressure, mostly iOS: fast pinch in and out, the screen flickers first). Even when
+    // Safari gives the context back, Mapbox (up to 3.37, fixed in 3.38) throws while drawing lines and labels after
+    // a loss in Safari, and the map stays frozen; with the reload cancelled by "webglcontextrestored" the app
+    // stayed blocked for good. So the page is always reloaded (the view is in the URL hash): right away if it is
+    // on screen, otherwise as soon as it comes back. Not twice within a minute, so a loss at every start cannot
+    // reload the page in a loop.
+    let glLost = false;
+    const GL_RELOAD_KEY = "weathermaps.glReload";
+    const glReload = () => {
+      if (!glLost || document.hidden) return;
+      try {
+        const last = Number(sessionStorage.getItem(GL_RELOAD_KEY)) || 0;
+        if (Date.now() - last < 60e3) return;
+        sessionStorage.setItem(GL_RELOAD_KEY, String(Date.now()));
+      } catch {
+        /* no sessionStorage: reload anyway */
+      }
+      location.reload();
+    };
     glBase.on("webglcontextlost", () => {
-      clearTimeout(glLostTimer);
-      glLostTimer = setTimeout(() => {
-        if (!document.hidden) location.reload();
-      }, 2500);
+      if (glLost) return;
+      glLost = true;
+      window.Sentry?.captureMessage("Mapbox: contesto WebGL perso", {
+        level: "warning",
+        tags: { standalone: String(navigator.standalone === true) },
+      });
+      setTimeout(glReload, 500); // a moment for Sentry to send the report
     });
-    glBase.on("webglcontextrestored", () => {
-      clearTimeout(glLostTimer);
-      glLostTimer = null;
-    });
-    document.addEventListener("visibilitychange", () => {
-      // lost while in the background: reload when the page comes back, if it was not restored meanwhile
-      if (!document.hidden && glLostTimer) location.reload();
-    });
+    document.addEventListener("visibilitychange", glReload);
     // Mapbox does not throw on HTTP errors, it emits "error" and only logs to the console, so Sentry never sees
     // them. A rejected token (401: invalid or revoked; 403: URL restriction or missing scope) leaves the map
     // without basemap: reported once per page and status, token removed from the URL. Other errors (a tile lost
