@@ -32,7 +32,8 @@
   // ignored). At 3× a fast pinch in and out fills the GPU memory: the screen flickers and Safari drops the WebGL
   // context, freezing the map. At 2× the difference is hardly visible and every framebuffer and tile texture takes
   // less than half the memory. Set before Leaflet and Mapbox create their canvases; the whole page uses 2×.
-  if (IOS && (window.devicePixelRatio || 1) > 2) {
+  const SCREEN_DPR = window.devicePixelRatio || 1; // the real one, for the shared image
+  if (IOS && SCREEN_DPR > 2) {
     try {
       Object.defineProperty(window, "devicePixelRatio", {
         configurable: true,
@@ -899,6 +900,23 @@
     [a.lon_min, a.lat_min],
     [a.lon_max, a.lat_max],
   ];
+  const GL_RELOAD_KEY = "weathermaps.glReload";
+  const GL_VIEW_KEY = "weathermaps.glView";
+  /** After a reload for a lost WebGL context: back to the zoom and centre of before (not on the 500 hPa chart, which
+   *  has its own fixed view). */
+  function restoreGlView() {
+    let v = null;
+    try {
+      v = JSON.parse(sessionStorage.getItem(GL_VIEW_KEY) || "null");
+      sessionStorage.removeItem(GL_VIEW_KEY);
+    } catch {
+      return;
+    }
+    if (!v || Date.now() - v.at > 60e3 || synoptic()) return;
+    if (![v.lat, v.lng, v.zoom].every(Number.isFinite)) return;
+    map.setView([v.lat, v.lng], Math.max(v.zoom, map.getMinZoom()), { animate: false });
+    map.panInsideBounds(areaBox, { animate: false });
+  }
   function setupMapbox(token) {
     if (!token || !window.mapboxgl || !mapboxgl.supported()) return;
     const container = document.createElement("div");
@@ -934,18 +952,28 @@
     // Safari gives the context back, Mapbox (up to 3.37, fixed in 3.38) throws while drawing lines and labels after
     // a loss in Safari, and the map stays frozen; with the reload cancelled by "webglcontextrestored" the app
     // stayed blocked for good. So the page is always reloaded (the view is in the URL hash): right away if it is
-    // on screen, otherwise as soon as it comes back. Not twice within a minute, so a loss at every start cannot
-    // reload the page in a loop.
-    let glLost = false;
-    const GL_RELOAD_KEY = "weathermaps.glReload";
+    // on screen, otherwise as soon as it comes back. At most once every 10 s (a loss at every start would reload
+    // the page in a loop): a second loss soon after waits for the rest of the 10 s, then reloads. The address keeps
+    // model, field and time but not zoom and centre: they are kept for the reloaded page (restoreGlView).
+    let glLost = false,
+      glReloadTimer = null;
     const glReload = () => {
       if (!glLost || document.hidden) return;
+      clearTimeout(glReloadTimer);
       try {
-        const last = Number(sessionStorage.getItem(GL_RELOAD_KEY)) || 0;
-        if (Date.now() - last < 60e3) return;
+        const wait = 10e3 - (Date.now() - (Number(sessionStorage.getItem(GL_RELOAD_KEY)) || 0));
+        if (wait > 0) {
+          glReloadTimer = setTimeout(glReload, wait);
+          return;
+        }
         sessionStorage.setItem(GL_RELOAD_KEY, String(Date.now()));
+        const c = glBase.getCenter();
+        sessionStorage.setItem(
+          GL_VIEW_KEY,
+          JSON.stringify({ lat: c.lat, lng: c.lng, zoom: glBase.getZoom() + 1, at: Date.now() }),
+        );
       } catch {
-        /* no sessionStorage: reload anyway */
+        /* no sessionStorage: reload anyway, at the initial view */
       }
       location.reload();
     };
@@ -5812,7 +5840,7 @@
     const cr = map.getContainer().getBoundingClientRect();
     const W = cr.width;
     const H = cr.height;
-    const scale = Math.min(3, Math.max(2, window.devicePixelRatio || 1));
+    const scale = Math.min(3, Math.max(2, SCREEN_DPR)); // texts and legend as sharp as the screen allows
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(W * scale);
     canvas.height = Math.round(H * scale);
@@ -11129,6 +11157,7 @@
     }
     startView = toBounds(meta.initial_view || meta.bbox);
     applyArea(); // map area or, if the chosen field is the synoptic chart, its own
+    restoreGlView(); // reloaded after a lost WebGL context: the view of before
     await mapboxLib; // downloaded and executed while meta and runs were arriving
     setupSentry(meta.sentry_dsn);
     setupMapbox(meta.mapbox_token); // after the first view: Leaflet adds layers only once the map is positioned
