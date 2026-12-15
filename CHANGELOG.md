@@ -3,6 +3,11 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.0.1
+
+- iPhone: zoomando avanti e indietro velocemente la mappa non resta più bloccata. Ora è disegnata con meno memoria, quindi lo sfarfallio che precedeva il blocco dovrebbe essere raro; se capita ancora, la pagina si ricarica da sola sulla stessa vista.
+- iPhone: un pinch con un dito sopra una località zooma la mappa invece dell'intera pagina.
+
 ## v1.0.0
 
 - Prima versione stabile.
