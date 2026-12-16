@@ -6914,6 +6914,18 @@
   const CHART_MAX_PH = 280; // maximum height of a panel on screen: beyond that the curves stretch without saying more
   const CHART_R = 30; // inside the SVG, on the right: the precipitation accumulation scale and the last time on the axis
   chartUi.close.addEventListener("click", () => chartUi.dialog.close());
+  // more chart below the bottom edge (phones: taller panels, the dialog scrolls): a fade at the bottom says so,
+  // and goes away once the end is reached
+  const chartFade = () => {
+    const b = chartUi.body;
+    b.classList.toggle(
+      "more-below",
+      b.scrollHeight - b.clientHeight - b.scrollTop > 4,
+    );
+  };
+  chartUi.body.addEventListener("scroll", chartFade, { passive: true });
+  new ResizeObserver(chartFade).observe(chartUi.body);
+  new MutationObserver(chartFade).observe(chartUi.body, { childList: true });
 
   /** Series at the point: from the server (api/series) or, on the static site, from the tiles that contain it (app/series.py):
    *  precipitation and snow from the nearest model cell, the same one the map tooltip reads (valueAt), the

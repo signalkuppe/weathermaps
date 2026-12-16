@@ -3402,6 +3402,11 @@ body.radar-mode .badge-radar #radar-slider {
   touch-action: pan-y;
   padding-top: 6px; /* below the header there is already the dialog spacing (gap) and the row of days */
 }
+/* fade at the bottom while there is more chart to scroll to (chartFade in app.js) */
+.chart-body.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+}
 .chart-body > svg {
   display: block;
   width: 100%;
