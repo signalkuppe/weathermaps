@@ -6894,6 +6894,42 @@
     model: $("chart-model"),
     close: $("chart-close"),
   };
+  /** Real ground height (m) at a point from the Mapbox terrain tiles (terrain-dem, ~20 m at zoom 13), for the
+   *  meteogram: the models smooth the relief. null without a Mapbox token or if the tile cannot be read. */
+  const realHeights = new Map();
+  async function realHeight(lat, lon) {
+    const token = meta?.mapbox_token;
+    if (!token || typeof createImageBitmap !== "function") return null;
+    const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+    if (realHeights.has(key)) return realHeights.get(key);
+    try {
+      const z = 13,
+        n = 2 ** z,
+        fx = ((lon + 180) / 360) * n,
+        r = (lat * Math.PI) / 180,
+        fy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n,
+        tx = Math.floor(fx),
+        ty = Math.floor(fy);
+      const res = await fetch(
+        `https://api.mapbox.com/v4/mapbox.mapbox-terrain-dem-v1/${z}/${tx}/${ty}.pngraw?access_token=${token}`,
+      );
+      if (!res.ok) return null;
+      const img = await createImageBitmap(await res.blob());
+      const cv = document.createElement("canvas");
+      cv.width = img.width;
+      cv.height = img.height;
+      const ctx = cv.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0);
+      const px = Math.min(img.width - 1, Math.floor((fx - tx) * img.width)),
+        py = Math.min(img.height - 1, Math.floor((fy - ty) * img.height));
+      const [R, G, B] = ctx.getImageData(px, py, 1, 1).data;
+      const h = Math.round(-10000 + (R * 65536 + G * 256 + B) * 0.1);
+      realHeights.set(key, h);
+      return h;
+    } catch {
+      return null;
+    }
+  }
   let chartData = null;
   let chartContext = null;
   let chartPin = null; // time (step) of the point card open with a click or a tap: it goes into the shared image
@@ -7366,6 +7402,12 @@
         until: request.until,
       };
       drawChart();
+      // real height of the point from the Mapbox terrain (if available): redraw when it arrives
+      realHeight(lat, lon).then((h) => {
+        if (h == null || chartContext !== request || chartData?.series !== series) return;
+        chartData.realHeight = h;
+        drawChart();
+      });
     } catch (e) {
       if (chartContext !== request || !chartUi.dialog.open) return;
       const message = document.createElement("div");
@@ -9402,6 +9444,13 @@
         kind: "line",
         color: hasZero ? "#0b7285" : SNOW_BAR,
         ground: shownGround,
+        // real height of the point, only with the ground line and if it differs from the model's by 100 m or more
+        real:
+          shownGround != null &&
+          chartData.realHeight != null &&
+          Math.abs(chartData.realHeight - shownGround) >= 100
+            ? chartData.realHeight
+            : null,
         dashed: !hasZero, // ICON-2I RUC: only the snowfall limit, drawn like in the other models
         data,
         info,
@@ -9529,6 +9578,7 @@
       const vals = p.data
         .flatMap((d) => [d.y, d.y2])
         .concat(p.ground != null ? [p.ground, p.ground - 100] : []) // some room below the ground
+        .concat(p.real != null ? [p.real + 100] : []) // and above the real height of the point
         .filter((y) => y != null);
       let lo = p.kind === "bar" ? 0 : Math.min(...vals),
         hi = Math.max(p.min ?? -Infinity, ...vals);
@@ -9656,16 +9706,21 @@
       };
       const drawLimit = (raw, color) => drawLine(raw, color, true);
       if (p.ground != null && p.kind === "line") {
-        // ground band: from the model terrain down to the bottom of the panel, with its height
+        // model terrain: a grey line with its height (no fill); the real height of the point (Mapbox terrain), when
+        // known and different, as a dashed line: the model smooths the relief (Grigna 2410 m, model cell 1700 m)
         const gy = Y(p.ground);
         svg.push(
-          `<rect x="${L}" y="${gy.toFixed(1)}" width="${pw}" height="${Math.max(0, bot - gy).toFixed(1)}" fill="#b08d57" fill-opacity="0.22"/>`,
-          `<line x1="${L}" x2="${L + pw}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#8a6a3a" stroke-opacity="0.7" stroke-width="1"/>`,
+          `<line x1="${L}" x2="${L + pw}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#868e96" stroke-width="1.5"/>`,
+          `<text class="ch-tick" x="${L + 4}" y="${(gy - 3).toFixed(1)}" fill="#495057">suolo del modello ${fmt(p.ground, 0)} m</text>`,
         );
-        if (bot - gy >= 11)
+        if (p.real != null) {
+          const ry = Y(p.real),
+            above = ry < gy; // label on the side away from the other line
           svg.push(
-            `<text class="ch-tick" x="${L + 4}" y="${(bot - 3).toFixed(1)}" fill="#6b5130">suolo del modello ${fmt(p.ground, 0)} m</text>`,
+            `<line x1="${L}" x2="${L + pw}" y1="${ry.toFixed(1)}" y2="${ry.toFixed(1)}" stroke="#868e96" stroke-width="1" stroke-dasharray="5 3"/>`,
+            `<text class="ch-tick" x="${L + pw - 4}" y="${(above ? ry - 3 : ry + 11).toFixed(1)}" text-anchor="end" fill="#495057">quota reale ${fmt(p.real, 0)} m</text>`,
           );
+        }
       }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
