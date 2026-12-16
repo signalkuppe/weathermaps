@@ -5042,11 +5042,10 @@ body.ens-mode .badge {
   flex-direction: column;
   gap: 2px;
 }
-/* "LAM, per modello di base": a heading like "Globali", a line above it, then small headings per driving model */
-.mm-head-lam {
+/* the LAM groups ("LAM su base ECMWF"...), under a line, each with a heading like "Globali" */
+.mm-cols-lam {
   margin-top: 12px;
   padding-top: 12px;
-  height: auto;
   border-top: 1px solid var(--line);
 }
 .mm-subgroup {
@@ -5055,13 +5054,10 @@ body.ens-mode .badge {
   gap: 2px;
 }
 .mm-subgroup + .mm-subgroup {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 .mm-subhead {
-  padding: 0 8px 2px;
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--muted);
+  margin-bottom: 4px;
 }
 .mm-model {
   display: grid;
@@ -5325,17 +5321,6 @@ body.ens-mode .badge {
 }
 .mm-sheet .mm-opt:last-child {
   border-bottom: 0;
-}
-.mm-sheet .mm-subgroup {
-  gap: 0;
-}
-.mm-sheet .mm-subgroup + .mm-subgroup {
-  margin-top: 6px;
-}
-.mm-sheet .mm-subhead {
-  padding: 10px 0 2px;
-  font-size: 12px;
-  line-height: 16px;
 }
 .mm-sheet .mm-name {
   font-size: 13px;

@@ -1850,12 +1850,12 @@
       .slice(0, RECENT_COUNT);
   }
   // "Tutti i modelli" in sections: the global models (and the median), then the limited-area models grouped by the
-  // model that drives them at the edges (`base` in meta.json). A LAM with no or an unknown base goes in "Altri"
+  // model that drives them at the edges (`base` in meta.json). A LAM with no or an unknown base goes in "Altri LAM"
   const LAM_BASES = [
-    ["IFS", "Base ECMWF IFS"],
-    ["GFS", "Base GFS"],
-    ["ICON", "Base ICON"],
-    ["ARPEGE", "Base ARPEGE"],
+    ["IFS", "LAM su base ECMWF"],
+    ["GFS", "LAM su base GFS"],
+    ["ICON", "LAM su base ICON"],
+    ["ARPEGE", "LAM su base ARPEGE"],
   ];
   const isGlobal = (m) => m.base === "globale" || m.id === "mean";
   function lamGroups() {
@@ -1863,7 +1863,7 @@
     const known = new Set(LAM_BASES.map((b) => b[0]));
     return [
       ...LAM_BASES.map(([base, title]) => [title, lams.filter((m) => m.base === base)]),
-      ["Altri", lams.filter((m) => !known.has(m.base))],
+      ["Altri LAM", lams.filter((m) => !known.has(m.base))],
     ].filter((g) => g[1].length);
   }
   /** Splits the LAM groups, in order, into two columns as even as possible (a group is never cut). */
@@ -1878,7 +1878,7 @@
     return [groups.slice(0, best), groups.slice(best)];
   }
   const groupHtml = ([title, models]) =>
-    `<div class="mm-subgroup" role="group" aria-label="${escapeHtml(title)}"><div class="mm-subhead">${escapeHtml(title)}</div>` +
+    `<div class="mm-subgroup" role="group" aria-label="${escapeHtml(title)}"><div class="mm-head mm-subhead">${MENU_ICONS.grid}${escapeHtml(title)}</div>` +
     `${models.map((m) => modelRow(m, false)).join("")}</div>`;
   const closeBtn = `<button type="button" class="mm-close" aria-label="Chiudi" title="Chiudi">${MENU_ICONS.close}</button>`;
 
@@ -1895,7 +1895,7 @@
       `<div class="mm-col">${globals.slice(0, half).map((m) => modelRow(m, false)).join("")}</div>` +
       `<div class="mm-col">${globals.slice(half).map((m) => modelRow(m, false)).join("")}</div></div>` +
       (lams.length
-        ? `<div class="mm-head mm-head-lam">${MENU_ICONS.grid}LAM, per modello di base</div><div class="mm-cols">` +
+        ? `<div class="mm-cols mm-cols-lam">` +
           splitGroups(lams)
             .map((col) => `<div class="mm-col">${col.map(groupHtml).join("")}</div>`)
             .join("") +
@@ -1933,8 +1933,13 @@
       `<section class="mm-group"><div class="mm-sheet-sec"><span>Globali</span>${MENU_ICONS.globe}</div>` +
       `<div class="mm-list">${meta.models.filter(isGlobal).map((m) => modelRow(m, false)).join("")}</div></section>` +
       (lamGroups().length
-        ? `<section class="mm-group"><div class="mm-sheet-sec"><span>LAM, per modello di base</span>${MENU_ICONS.grid}</div>` +
-          `<div class="mm-list">${lamGroups().map(groupHtml).join("")}</div></section>`
+        ? lamGroups()
+            .map(
+              ([title, models]) =>
+                `<section class="mm-group"><div class="mm-sheet-sec"><span>${escapeHtml(title)}</span>${MENU_ICONS.grid}</div>` +
+                `<div class="mm-list" role="group" aria-label="${escapeHtml(title)}">${models.map((m) => modelRow(m, false)).join("")}</div></section>`,
+            )
+            .join("")
         : "");
   }
   function fieldSheet(el) {
