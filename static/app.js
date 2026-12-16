@@ -9604,7 +9604,8 @@
       const chars = Math.max(
         ...panels.flatMap((p) => p.scale.ticks.map((t) => tickText(t).length)),
       );
-      L = Math.ceil(chars * 6.6) + 5;
+      // phones: smaller axis numbers (.ch-ytick, 9.5 px, ~5.7 px per digit), more room for the chart
+      L = Math.ceil(chars * (!exportW && W < 600 ? 5.7 : 6.6)) + 5;
       pw = W - L - R;
     }
     let panelTop = 0;
@@ -9713,13 +9714,13 @@
           (p.ground == null || Math.abs(Y(t) - Y(p.ground)) >= 12)
         )
           svg.push(
-            `<text class="ch-tick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
+            `<text class="ch-tick ch-ytick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
           );
       }
       if (p.ground != null && p.kind === "line")
         // the axis starts at the model ground: its height is the first number
         svg.push(
-          `<text class="ch-tick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
+          `<text class="ch-tick ch-ytick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
         );
       if (p.zero && lo < 0 && hi > 0)
         svg.push(

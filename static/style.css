@@ -3437,6 +3437,12 @@ body.radar-mode .badge-radar #radar-slider {
 .chart-body .ch-tick {
   fill: var(--muted);
 }
+/* meteogram height and value axes on phones: smaller numbers (the chart computes the axis width the same way) */
+@media (max-width: 599px) {
+  .chart-body .ch-ytick {
+    font-size: 9.5px;
+  }
+}
 /* notice next to a panel title (e.g. freezing level below the ground): same colours as .chart-warn and .nodata */
 .chart-body .ch-info-bg {
   fill: var(--bg);
