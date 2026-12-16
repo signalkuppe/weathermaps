@@ -11,9 +11,7 @@ from app.config import BBox
 from app.fetcher import SOURCES, _fetch_field
 from app.grid import Field
 from app.sources import gfs
-from app.sources import ecmwf
-from app.variables import (REGISTRY, dewpoint_from_rh_k, terrain_from_pressure_m, wet_bulb_height_m, wet_bulb_k,
-                           wet_bulb_zero_m)
+from app.variables import REGISTRY, dewpoint_from_rh_k, wet_bulb_k, wet_bulb_zero_m
 
 K = 273.15
 
@@ -201,72 +199,7 @@ def test_fetch_rejects_incompatible_pressure(monkeypatch, units, lon0, shape):
                      3, variable, BBox.parse("42,49,4,17"))
 
 
-def test_snow_limit_threshold():
-    # saturated profile: wet bulb = temperature, 4 °C at the ground, -2 °C at 2000 m; +1.3 °C is crossed at 900 m
-    temperature = np.array([4, 2, -2]) + K
-    result = wet_bulb_height_m(temperature, temperature, [1000, 900, 800], [2, 1000, 2000], 1000, 0, 1.3)
-    assert np.isclose(result, 1000 + (2 - 1.3) / 4 * 1000, atol=0.01)
-    # cold down to the ground (snow to the ground): no crossing, missing like ICON's SNOWLMT
-    cold = np.array([1, 0, -2]) + K
-    assert np.isnan(wet_bulb_height_m(cold, cold, [1000, 900, 800], [2, 1000, 2000], 1000, 0, 1.3))
-
-
-def test_terrain_from_surface_pressure():
-    levels = [1000, 925, 850, 700]
-    heights = np.array([[100.0], [770.0], [1460.0], [3000.0]])
-    # on a level, between two levels (log-p) and below 1000 hPa (extended)
-    assert np.isclose(terrain_from_pressure_m([925.0], levels, heights)[0], 770)
-    middle = 770 + np.log(900 / 925) / np.log(850 / 925) * (1460 - 770)
-    assert np.isclose(terrain_from_pressure_m([900.0], levels, heights)[0], middle)
-    assert terrain_from_pressure_m([1020.0], levels, heights)[0] < 100
-
-
 def test_snow_limit_models():
-    models = REGISTRY["snowlmt"].as_dict()["models"]
-    assert models == ["aifs", "ecmwf", "gfs", "icon-2i", "icon-2i-ruc", "icon-ch1", "icon-ch2", "icon-d2", "mean"]
-    assert REGISTRY["snowlmt"].selectors["gfs"].wet_bulb_level == 1.3
-    assert REGISTRY["hwzero"].selectors["gfs"].wet_bulb_level == 0
-
-
-def test_gfs_snow_limit_fetch(monkeypatch, gfs_profile):
-    """Same profile as the wet-bulb zero (1500 m): +1.3 °C is 260 m lower (-1 °C every 200 m)."""
-    bbox = BBox(lat_min=42, lat_max=42.25, lon_min=4, lon_max=4.25)
-    run = datetime(2026, 11, 12, 6, tzinfo=timezone.utc)
-    monkeypatch.setattr(gfs, "decode_grib", lambda data: list(gfs_profile))
-    with httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=b"GRIB"))) as client:
-        result = _fetch_field(gfs, client, run, 24, REGISTRY["snowlmt"], bbox)
-    assert np.allclose(result.values, 1500 - 1.3 * 200, atol=0.01)
-
-
-@pytest.mark.parametrize("humidity", ["r", "q"])
-def test_ecmwf_snow_limit_fetch(monkeypatch, humidity):
-    """IFS (relative humidity) and AIFS (specific humidity): saturated profile, -1 °C every 200 m, 0 °C at 1500 m."""
-    heights = {1000: 100, 925: 770, 850: 1460, 700: 3000, 600: 4200, 500: 5600}
-
-    def field(value, units):
-        return Field(np.full((2, 2), value, dtype=np.float32), 42, 4, 0.25, 0.25, units=units)
-
-    def es(t_c):
-        return 6.112 * np.exp(17.67 * t_c / (t_c + 243.5))
-
-    def record(client, base, label, variable, step, sel, bbox, index_text=None):
-        if sel.levtype == "sfc":
-            return {"sp": field(100000, "Pa"), "2t": field(K + 7.0, "K"), "2d": field(K + 7.0, "K")}[sel.param]
-        level = int(sel.levelist)
-        t_c = (1500 - heights[level]) / 200
-        if sel.param == "t":
-            return field(K + t_c, "K")
-        if sel.param == "gh":
-            return field(heights[level], "gpm")
-        if sel.param == "r":
-            return field(100.0, "%")
-        e = es(t_c)  # saturated specific humidity
-        return field(0.622 * e / (level - 0.378 * e), "kg kg**-1")
-
-    monkeypatch.setattr(ecmwf, "_index", lambda *a: "")
-    monkeypatch.setattr(ecmwf, "fetch_record", record)
-    var = REGISTRY["snowlmt"]
-    result = ecmwf.fetch_wet_bulb_height(None, "base", "test", var, 24, var.selectors["ecmwf"],
-                                         BBox(42, 42.25, 4, 4.25), humidity=humidity)
-    assert np.allclose(result.values, 1500 - 1.3 * 200, atol=15)
-    assert result.units == "m"
+    """Native snowfall limit of the ICON models only (not computed for the others)."""
+    assert REGISTRY["snowlmt"].as_dict()["models"] == [
+        "icon-2i", "icon-2i-ruc", "icon-ch1", "icon-ch2", "icon-d2", "mean"]

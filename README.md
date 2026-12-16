@@ -31,8 +31,8 @@ Fields available per model:
 
 | Model          | Precipitation | T 850 hPa | RH and wind 850 hPa | T and wet bulb 2 m | Snow                          | Freezing level           | Snowfall limit |
 | -------------- | ------------- | --------- | ------------------- | ------------------ | ----------------------------- | ------------------------ | -------------- |
-| GFS            | ✓             | ✓         | ✓                   | ✓                  | — (snowfall is not published) | ✓                        | computed       |
-| ECMWF (all 3)  | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not in the open data) | computed (not IFS 0.1°) |
+| GFS            | ✓             | ✓         | ✓                   | ✓                  | — (snowfall is not published) | ✓                        | —              |
+| ECMWF (all 3)  | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not in the open data) | —              |
 | ICON-2I        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              |
 | ICON-2I RUC    | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not published)        | ✓              |
 | WRF            | ✓             | ✓         | ✓                   | T only             | —                             | —                        | —              |
@@ -80,18 +80,11 @@ is about 5.5 km and varies in time; heights aloft are GFS geopotential heights. 
 part of the model median.
 
 The **snowfall limit** ("Quota neve", `snowlmt`) is the height, in metres above sea level, where the wet bulb drops to
-+1.3 °C going up: roughly where falling snow turns to rain. ICON-2I, ICON-2I RUC, ICON-D2, ICON-CH1 and ICON-CH2
-publish it ready-made (SNOWLMT) with that definition. GFS, the ECMWF IFS 0.25° and AIFS compute it with the same
-definition and the same method as the wet-bulb zero above, on their pressure levels 1000–500 hPa plus the 2 m point
-(the ECMWF open data have no orography at every step: the ground height comes from the surface pressure, interpolating
-the heights of the levels in ln p; the AIFS has no relative humidity, computed from the specific one). Not for the IFS
-0.1°: its pressure-level messages are six times heavier and it is the same run as the 0.25°. In every model the value
-is missing where there is no crossing, mostly where snow reaches the ground (in the mountains, more often in the
-high-resolution models whose terrain is higher). It is computed even where no precipitation is forecast.
-Checked on one ICON-2I run (16/12/2026, +24h and +36h): computed from ICON-2I's own levels it usually agrees with
-the native field within 50–60 m, but it can be 300–400 m too low when the limit is above about 2000 m, because the
-open data have no levels between 850 and 700 hPa (about 1600 m) and the profile is joined with a straight line there.
-GFS has 800 and 750 hPa too. Treat the computed values as an estimate, especially in the mountains.
++1.3 °C going up: roughly where falling snow turns to rain. Only the ICON models (ICON-2I, ICON-2I RUC, ICON-D2,
+ICON-CH1, ICON-CH2) publish it ready-made (SNOWLMT), and only they have it. It is missing where there is no crossing,
+mostly where snow reaches the ground (in the mountains), and it is given even where no precipitation is forecast.
+Computing it for GFS, ECMWF and AIFS from their pressure levels was tried and dropped: checked against ICON-2I it came
+out 300–400 m too low above about 2000 m, with no levels between 850 and 700 hPa.
 
 For each model **only the latest complete run** is shown. While the next run is coming out, the page shows
 its progress ("12Z in arrivo · 20/56 passi", i.e. "12Z incoming · 20/56 steps"); once complete it replaces the

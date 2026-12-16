@@ -51,10 +51,6 @@ class GribSelector:
     # raw fields go to Variable.combine, which derives the one to store
     dew: "GribSelector | None" = None
     pressure: "GribSelector | None" = None
-    # computed from the vertical profile (temperature, humidity and height on the pressure levels plus the 2 m point):
-    # height (m above sea level) where the wet bulb drops below this value (°C) going up, e.g. 0 for the wet-bulb
-    # zero, 1.3 for the snowfall limit. The source downloads the profile itself (see sources/gfs.py, ecmwf.py)
-    wet_bulb_level: float | None = None
 
 
 @dataclass(frozen=True)
@@ -371,13 +367,7 @@ def dewpoint_from_rh_k(t_k, rh_percent):
 
 
 def wet_bulb_zero_m(t_k, td_k, p_hpa, heights_m, surface_p_hpa, terrain_m):
-    """Height of the wet-bulb zero (see wet_bulb_height_m)."""
-    return wet_bulb_height_m(t_k, td_k, p_hpa, heights_m, surface_p_hpa, terrain_m, 0.0)
-
-
-def wet_bulb_height_m(t_k, td_k, p_hpa, heights_m, surface_p_hpa, terrain_m, threshold_c):
-    """First crossing of `threshold_c` (wet bulb, °C) from above to below going up, interpolated in metres above
-    sea level.
+    """First positive→negative crossing going up, interpolated in metres above sea level.
 
     The first axis holds levels from bottom to top, including the 2 m point.
     Underground levels are excluded; missing data interrupt the profile without extrapolation.
@@ -386,7 +376,7 @@ def wet_bulb_height_m(t_k, td_k, p_hpa, heights_m, surface_p_hpa, terrain_m, thr
         np.asarray(t_k, dtype=np.float64), np.asarray(td_k, dtype=np.float64),
         np.asarray(p_hpa, dtype=np.float64), np.asarray(heights_m, dtype=np.float64),
     )
-    wet_bulb = wet_bulb_k(temperature, dewpoint, pressure) - 273.15 - threshold_c
+    wet_bulb = wet_bulb_k(temperature, dewpoint, pressure) - 273.15
     result = np.full(temperature.shape[1:], np.nan)
     previous_tw = np.full_like(result, np.nan)
     previous_height = np.full_like(result, np.nan)
@@ -408,32 +398,6 @@ def wet_bulb_height_m(t_k, td_k, p_hpa, heights_m, surface_p_hpa, terrain_m, thr
         previous_tw = np.where(underground, previous_tw, np.where(valid, current_tw, np.nan))
         previous_height = np.where(underground, previous_height, np.where(valid, height, np.nan))
     return np.asarray(result, dtype=np.float32)
-
-
-def terrain_from_pressure_m(surface_p_hpa, levels_hpa, heights_m):
-    """Ground height (m) from the surface pressure, interpolating the heights of the pressure levels linearly in
-    ln(p); below the lowest level (pressure above 1000 hPa) the two lowest levels are extended. For models that do
-    not publish the orography with every step (ECMWF open data).
-
-    heights_m has the levels on the first axis, in the order of levels_hpa."""
-    levels = np.asarray(levels_hpa, dtype=np.float64)
-    heights = np.asarray(heights_m, dtype=np.float64)
-    order = np.argsort(-levels)  # bottom to top
-    lnp = np.log(levels[order])
-    heights = heights[order]
-    target = np.log(np.asarray(surface_p_hpa, dtype=np.float64))
-    # layer [k, k+1] holding the surface, clipped to the first/last layer to extrapolate
-    above = np.sum(target[None] < lnp.reshape((-1,) + (1,) * target.ndim), axis=0)
-    k = np.clip(above - 1, 0, len(lnp) - 2)
-    lo = np.take_along_axis(heights, k[None], axis=0)[0]
-    hi = np.take_along_axis(heights, (k + 1)[None], axis=0)[0]
-    w = (target - lnp[k]) / (lnp[k + 1] - lnp[k])
-    return lo + w * (hi - lo)
-
-
-# Snowfall limit: like ICON's SNOWLMT, the height where the wet bulb drops to +1.3 °C, about where snow turns to
-# rain while it falls (ICON-2I, ICON-D2 and ICON-CH publish it, the others compute it from the profile)
-SNOW_LIMIT_WET_BULB_C = 1.3
 
 
 register(
@@ -588,7 +552,7 @@ register(
         label="Quota WB = 0°",
         units="m",
         kind="instant",
-        selectors={"gfs": GribSelector(var="TMP", level="500_mb", wet_bulb_level=0.0)},
+        selectors={"gfs": GribSelector(var="TMP", level="500_mb")},
         convert={"gfs": _identity},
         scale=HZERO_SCALE,
         decimals=0,
@@ -598,11 +562,10 @@ register(
 )
 
 
-# Snowfall limit: height where precipitation turns from rain to snow, where the wet bulb drops to +1.3 °C. The ICON
-# models publish it (SNOWLMT, also ICON-2I RUC through the copy of the ICON-2I selectors below); GFS, ECMWF IFS 0.25°
-# and AIFS compute it from their pressure levels with the same definition (wet_bulb_height_m). Missing where there is
-# no transition: snow down to the ground (mostly in the mountains) or no level cold enough.
-# Not for the IFS 0.1°: its pressure-level messages are six times heavier, and the 0.25° is the same run.
+# Snowfall limit, as published by the ICON models (SNOWLMT): height where the wet bulb drops to +1.3 °C, about where
+# precipitation turns from rain to snow. ICON-2I RUC gets it through the copy of the ICON-2I selectors below. Missing
+# where there is no transition: mostly snow down to the ground, in the mountains. Not computed for the other models:
+# with their few pressure levels it came out up to 300-400 m too low above 2000 m.
 register(
     Variable(
         id="snowlmt",
@@ -610,15 +573,13 @@ register(
         units="m",
         kind="instant",
         selectors={
-            "gfs": GribSelector(var="TMP", level="500_mb", wet_bulb_level=SNOW_LIMIT_WET_BULB_C),
-            "ecmwf": GribSelector(param="t", levtype="pl", wet_bulb_level=SNOW_LIMIT_WET_BULB_C),
             "icon-d2": GribSelector(param="snowlmt", levtype="single-level"),
             "icon-2i": GribSelector(param="SNOWLMT", levtype="isothermZero", levelist="0"),
             # MeteoSwiss: ecCodes does not know the name (short name "unknown"): not filtered by name
             "icon-ch2": GribSelector(param="SNOWLMT"),
             "icon-ch1": GribSelector(param="SNOWLMT"),
         },
-        convert={m: _hzero_m for m in ("gfs", "ecmwf", "icon-d2", "icon-2i", "icon-ch2", "icon-ch1")},
+        convert={m: _hzero_m for m in ("icon-d2", "icon-2i", "icon-ch2", "icon-ch1")},
         scale=HZERO_SCALE,
         decimals=0,
         rank="asc",  # ranking: lowest snowfall limit first
@@ -901,8 +862,7 @@ register(
 # 0.1° without the synoptic chart: on Europe and the Atlantic the finer grid would only make the files heavier.
 for _var in REGISTRY.values():
     if "ecmwf" in _var.selectors:
-        # (nor the snowfall limit, computed from the pressure levels: see its comment)
-        for _model in ("aifs",) if _var.area or _var.id == "snowlmt" else ("ecmwf-hres", "aifs"):
+        for _model in ("aifs",) if _var.area else ("ecmwf-hres", "aifs"):
             _var.selectors[_model] = _var.selectors["ecmwf"]
             _var.convert[_model] = _var.convert["ecmwf"]
 # ICON-2I RUC: same files and names as ICON-2I, without the freezing level (not published)
