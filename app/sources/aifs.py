@@ -13,7 +13,7 @@ from ..config import BBox
 from ..grid import Field
 from ..variables import Variable
 from . import ModelInfo
-from .ecmwf import ROOT, fetch_record
+from .ecmwf import ROOT, fetch_record, fetch_wet_bulb_height
 
 MODEL = ModelInfo(
     id="aifs", base="globale",
@@ -40,5 +40,9 @@ def base_url(run: datetime, step: int) -> str:
 
 
 def fetch(client: httpx.Client, run: datetime, step: int, variable: Variable, bbox: BBox) -> Field:
+    sel = variable.selectors["aifs"]
+    if sel.wet_bulb_level is not None:  # snowfall limit from the profile; no relative humidity, specific instead
+        return fetch_wet_bulb_height(client, base_url(run, step), f"AIFS {run:%Y%m%d%H}", variable, step, sel, bbox,
+                                     humidity="q")
     return fetch_record(client, base_url(run, step), f"AIFS {run:%Y%m%d%H}", variable, step,
                         variable.selectors["aifs"], bbox)

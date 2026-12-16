@@ -10,7 +10,7 @@ import numpy as np
 
 from ..config import BBox
 from ..grid import Field, crop, decode_grib, select
-from ..variables import Variable, dewpoint_from_rh_k, wet_bulb_zero_m
+from ..variables import Variable, dewpoint_from_rh_k, wet_bulb_height_m
 from . import ModelInfo, NotAvailable
 
 MODEL = ModelInfo(
@@ -46,7 +46,7 @@ def url(run: datetime, step: int, variable: Variable, bbox: BBox) -> str:
         "rightlon": f"{bbox.lon_max:g}",
         "bottomlat": f"{bbox.lat_min:g}",
     }
-    if variable.id == "hwzero":
+    if sel.wet_bulb_level is not None:  # computed from the profile: all levels in one request
         params.pop(f"var_{sel.var}")
         params.pop(f"lev_{sel.level}")
         params.update({f"var_{name}": "on" for name in ("TMP", "RH", "HGT", "DPT", "PRES")})
@@ -55,7 +55,8 @@ def url(run: datetime, step: int, variable: Variable, bbox: BBox) -> str:
     return f"{FILTER_URL}?{urlencode(params)}"
 
 
-def _wet_zero(fields: list[Field], bbox: BBox) -> Field:
+def _wet_zero(fields: list[Field], bbox: BBox, threshold_c: float = 0.0, name: str = "hwzero") -> Field:
+    """Height where the wet bulb drops below `threshold_c` going up (0: wet-bulb zero, 1.3: snowfall limit)."""
     def field(name: str, level_type: str, level: float, units: str) -> Field:
         matches = [item for item in fields if item.short_name == name
                    and item.level_type == level_type and item.level == level]
@@ -87,11 +88,11 @@ def _wet_zero(fields: list[Field], bbox: BBox) -> Field:
         dewpoints.append(dewpoint_from_rh_k(level_t, humidity))
         pressures.append(np.full_like(surface.values, level))
         heights.append(values(field("gh", "isobaricInhPa", level, "gpm")))
-    height = wet_bulb_zero_m(
+    height = wet_bulb_height_m(
         np.stack(temperatures), np.stack(dewpoints), np.stack(pressures),
-        np.stack(heights), surface.values / 100, terrain.values,
+        np.stack(heights), surface.values / 100, terrain.values, threshold_c,
     )
-    return replace(surface, values=height, units="m", short_name="hwzero")
+    return replace(surface, values=height, units="m", short_name=name)
 
 
 def fetch(client: httpx.Client, run: datetime, step: int, variable: Variable, bbox: BBox) -> Field:
@@ -101,7 +102,8 @@ def fetch(client: httpx.Client, run: datetime, step: int, variable: Variable, bb
         raise NotAvailable(f"GFS {run:%Y%m%d%H} f{step:03d} non disponibile")
     resp.raise_for_status()
     fields = decode_grib(resp.content)
-    if variable.id == "hwzero":
-        return _wet_zero(fields, bbox)
+    sel = variable.selectors["gfs"]
+    if sel.wet_bulb_level is not None:
+        return _wet_zero(fields, bbox, sel.wet_bulb_level, variable.id)
     field = select(fields, variable.selectors["gfs"])
     return crop(field, bbox)
