@@ -152,8 +152,9 @@ def complete_vars(store: Store, model_id: str, rid: str) -> list[str]:
 
 def is_complete(store: Store, model_id: str, rid: str) -> bool:
     """All fields of the model have all expected steps in the run."""
-    n_vars = sum(model_id in v.selectors for v in variables.REGISTRY.values())
-    return len(complete_vars(store, model_id, rid)) == n_vars
+    # the terrain (meteogram only) does not hold back a run: without it the levels below the ground just break the line
+    needed = {v.id for v in variables.REGISTRY.values() if model_id in v.selectors and not v.extra.get("constant")}
+    return needed <= set(complete_vars(store, model_id, rid))
 
 
 def area_of(var, store: Store) -> BBox:
@@ -233,8 +234,13 @@ def _update(model_id: str, store: Store, now: datetime | None) -> dict:
             # Without this check the previous run would be downloaded again in full at every round.
             if any(r > rid and is_complete(store, model_id, r) for r in store.runs(model_id)):
                 continue
-            for var in variables.REGISTRY.values():
+            # the fixed fields (terrain) last: they wait for the others (see below)
+            for var in sorted(variables.REGISTRY.values(), key=lambda v: bool(v.extra.get("constant"))):
                 if model_id not in var.selectors:
+                    continue
+                # terrain (fixed): only once the run's other fields are complete, so it never starts a run that is not
+                # published yet (ICON-2I RUC takes ICON-2I's, ICON-CH the grid constants: both exist before the run)
+                if var.extra.get("constant") and not is_complete(store, model_id, rid):
                     continue
                 todo = [s for s in steps_for(var, model_id) if not store.has(model_id, rid, var.id, s)]
                 got = 0
