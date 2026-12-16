@@ -3402,6 +3402,11 @@ body.radar-mode .badge-radar #radar-slider {
   touch-action: pan-y;
   padding-top: 6px; /* below the header there is already the dialog spacing (gap) and the row of days */
 }
+/* fade at the bottom while there is more chart to scroll to (chartFade in app.js) */
+.chart-body.more-below {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+}
 .chart-body > svg {
   display: block;
   width: 100%;
@@ -3436,6 +3441,12 @@ body.radar-mode .badge-radar #radar-slider {
 }
 .chart-body .ch-tick {
   fill: var(--muted);
+}
+/* meteogram height and value axes on phones: smaller numbers (the chart computes the axis width the same way) */
+@media (max-width: 599px) {
+  .chart-body .ch-ytick {
+    font-size: 9.5px;
+  }
 }
 /* notice next to a panel title (e.g. freezing level below the ground): same colours as .chart-warn and .nodata */
 .chart-body .ch-info-bg {
@@ -5042,6 +5053,23 @@ body.ens-mode .badge {
   flex-direction: column;
   gap: 2px;
 }
+/* the LAM groups ("LAM su base ECMWF"...), under a line, each with a heading like "Globali" */
+.mm-cols-lam {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.mm-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mm-subgroup + .mm-subgroup {
+  margin-top: 12px;
+}
+.mm-subhead {
+  margin-bottom: 4px;
+}
 .mm-model {
   display: grid;
   grid-template-columns: 20px 1fr auto;
@@ -5901,4 +5929,17 @@ body.share-live .fab-stack {
    arrows (option menus, search results, map menu) keep their highlighted row */
 :focus-visible {
   outline: none !important;
+}
+/* Instagram story format: icon before the label */
+.share-ratio .share-story {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex: none; /* as wide as icon and label: with flex: 1 it got the width of "1:1" and was cut */
+  padding: 0 10px;
+}
+.share-ratio .share-story svg {
+  flex: none;
 }

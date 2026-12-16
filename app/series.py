@@ -2,7 +2,7 @@
 
 Two grids, each split into tiles of cells (`layers`):
 
-- "native": precipitation and snow in the nearest model cell, on the same grid as the map. Chart and map tooltip
+- "native": precipitation, snow and snowfall limit in the nearest model cell, on the same grid as the map. Chart and map tooltip
   read the same cell and give the same number (in the mountains precipitation and snow change a lot within a few
   km, and a point of another grid 2-3 km away easily ended up on another slope).
 - "smooth": temperature at 850 hPa, freezing level and wind, which change smoothly, on a regular grid of 0.1°
@@ -15,7 +15,7 @@ format of app/packed.py: the browser downloads only those of the place. The grid
 `point_series`, from the stored fields.
 
 Values are scaled integers (see SCALE): e.g. precipitation in tenths of mm. The fields are those of the
-meteogram: precipitation, snow, temperature at 850 hPa, freezing level, wind at 10 m.
+meteogram: precipitation, snow, temperature at 850 hPa, freezing level and snowfall limit, wind at 10 m.
 """
 from __future__ import annotations
 
@@ -27,9 +27,13 @@ from .mean import bilinear
 from .store import Store
 
 # meteogram fields and the factor to store them as integers (value = integer / factor)
-SCALE = {"tp": 10, "sf": 10, "t850": 10, "hzero": 0.1, "u10": 1, "v10": 1}  # sf: snow (cm), colours the precipitation bars
+# sf: snow (cm), colours the precipitation bars; snowlmt: snowfall limit (ICON models), in the freezing-level panel
+# orog: model terrain (one step), the ground band of the freezing-level panel
+SCALE = {"tp": 10, "sf": 10, "t850": 10, "hzero": 0.1, "snowlmt": 0.1, "orog": 1, "u10": 1, "v10": 1}
 GRID_KEYS = ("lat0", "lon0", "dlat", "dlon", "ny", "nx")
-NATIVE = ("tp", "sf")  # in the map cell; the others on the regular grid
+# in the map cell; the others on the regular grid. The snowfall limit too: in the valleys a cell a few km away gave
+# a value hundreds of metres different from the map, or none
+NATIVE = ("tp", "sf", "snowlmt", "orog")
 DSTEP = 0.1  # regular grid of the global models (GFS, ECMWF IFS and AIFS; the 0.1° too): interpolated
 FINE_DSTEP = 0.05  # high resolution: nearest cell (mountain peaks are kept)
 COARSE = {"gfs", "ecmwf", "ecmwf-hres", "aifs"}

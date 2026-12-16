@@ -99,6 +99,8 @@ def decode_unstructured(data: bytes) -> list[dict]:
                 "step_range": str(eccodes.codes_get(gid, "stepRange")),
                 "units": eccodes.codes_get(gid, "units"),
                 "uuid": eccodes.codes_get(gid, "uuidOfHGrid"),
+                "code": (eccodes.codes_get(gid, "discipline"), eccodes.codes_get(gid, "parameterCategory"),
+                         eccodes.codes_get(gid, "parameterNumber")),
                 "grid_type": eccodes.codes_get(gid, "gridType"),
                 "values": values,
             })
@@ -177,8 +179,35 @@ class MeteoSwissSource:
             raise NotAvailable(f"{self.MODEL.id} {run:%Y%m%d%H} +{step}h non disponibile")
         return next(iter(features[0]["assets"].values()))["href"]
 
+    def _terrain(self, client: httpx.Client, bbox: BBox) -> Field:
+        """Model terrain (HSURF, code 0,3,6) from the grid constants file (tens of MB), cached by grid uuid: the grid
+        of the fields already downloaded in this process, if known."""
+        for uuid, box in list(self._regridders):
+            path = get_data_dir() / "static" / f"{self.MODEL.id}-hsurf-{uuid}.npy"
+            if box == bbox.key and path.exists():
+                rg = self._regridders[(uuid, box)]
+                return Field(values=rg.apply(np.load(path)), lat0=rg.lat0, lon0=rg.lon0, dlat=rg.dlat,
+                             dlon=rg.dlon, short_name="hsurf", units="m")
+        coll = client.get(f"{STAC}/collections/{self.collection}")
+        coll.raise_for_status()
+        href = coll.json()["assets"][self.hconst_asset]["href"]
+        resp = client.get(href, timeout=300)
+        resp.raise_for_status()
+        msgs = [m for m in decode_unstructured(resp.content) if m["code"] == (0, 3, 6)]
+        if not msgs:
+            raise LookupError(f"Quota del terreno non trovata nelle costanti {self.MODEL.id}")
+        m = msgs[0]
+        path = get_data_dir() / "static" / f"{self.MODEL.id}-hsurf-{m['uuid']}.npy"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        np.save(path, m["values"])
+        rg = self.regridder_for(client, m["uuid"], bbox)
+        return Field(values=rg.apply(m["values"]), lat0=rg.lat0, lon0=rg.lon0, dlat=rg.dlat, dlon=rg.dlon,
+                     short_name="hsurf", units="m")
+
     def fetch(self, client: httpx.Client, run: datetime, step: int, variable: Variable, bbox: BBox) -> Field:
         sel = variable.selectors[self.MODEL.id]
+        if sel.constant:
+            return self._terrain(client, bbox)
         href = self.find_asset(client, run, step, variable)  # signed URL: must be used right away
         resp = client.get(href)
         if resp.status_code == 404:

@@ -197,3 +197,9 @@ def test_fetch_rejects_incompatible_pressure(monkeypatch, units, lon0, shape):
     with pytest.raises(ValueError, match="pressione"):
         _fetch_field(SOURCES["gfs"], None, datetime(2026, 11, 12, tzinfo=timezone.utc),
                      3, variable, BBox.parse("42,49,4,17"))
+
+
+def test_snow_limit_models():
+    """Native snowfall limit of the ICON models only (not computed for the others)."""
+    assert REGISTRY["snowlmt"].as_dict()["models"] == [
+        "icon-2i", "icon-2i-ruc", "icon-ch1", "icon-ch2", "icon-d2", "mean"]

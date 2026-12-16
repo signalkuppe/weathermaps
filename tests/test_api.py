@@ -410,7 +410,7 @@ def test_series_point_and_tiles(tmp_path):
         d = c.get("/api/series", params={"model": "gfs", "run": "2026110900", "lat": 45.5, "lon": 9.2}).json()
         assert d["vars"]["tp"] == {"steps": [3, 6, 9], "values": [3.0, 6.0, 9.0]}
         assert (d["lat"], d["lon"]) == (45.5, 9.25)  # the nearest 0.25° cell, like the map tooltip
-        assert c.get("/api/meta").json()["series"]  # without it the popup does not show Grafico and Multimodel
+        assert c.get("/api/meta").json()["series"]  # without it the popup does not show Meteogramma and Multimodel
         assert c.get("/api/series", params={"model": "gfs", "run": "2026110100", "lat": 45, "lon": 9}).status_code == 404
         fuori = c.get("/api/series", params={"model": "gfs", "run": "2026110900", "lat": 30, "lon": 9}).json()
         assert fuori["vars"] == {}
@@ -461,6 +461,27 @@ def test_series_temperature_on_regular_grid(tmp_path):
     assert set(tiles[("smooth", 0, 0)]["vars"]) == {"t850"} and set(tiles[("native", 0, 0)]["vars"]) == {"tp"}
     d = series.point_series(store, "icon-ch2", "2026111606", 45.95, 7.0)
     assert d["vars"]["tp"]["values"] == [2.0] and d["vars"]["t850"]["values"] == [-4.0]
+
+
+
+def test_series_snow_limit_with_freezing_level(tmp_path):
+    """Snowfall limit (ICON models): in the meteogram next to the freezing level, but in the map cell like the
+    precipitation (in the valleys the regular grid gave other values), in metres rounded to 10 m; missing values
+    (snow down to the ground) stay null."""
+    from app import series
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    g = dict(lat0=42, lon0=4, dlat=0.02, dlon=0.028)
+    store.save("icon-ch2", "2026111606", "tp", 3, Field(values=np.full((351, 465), 2.0, np.float32), **g))
+    store.save("icon-ch2", "2026111606", "hzero", 3, Field(values=np.full((351, 465), 1850.0, np.float32), **g))
+    limit = np.full((351, 465), 1553.0, np.float32)
+    limit[:100] = np.nan  # southern rows: snow down to the ground
+    store.save("icon-ch2", "2026111606", "snowlmt", 3, Field(values=limit, **g))
+    grids, tiles = series.build_tiles(store, "icon-ch2", "2026111606")
+    assert set(tiles[("smooth", 0, 0)]["vars"]) == {"hzero"}
+    assert set(tiles[("native", 0, 0)]["vars"]) == {"tp", "snowlmt"}
+    d = series.point_series(store, "icon-ch2", "2026111606", 45.95, 7.0)
+    assert d["vars"]["hzero"]["values"] == [1850.0] and d["vars"]["snowlmt"]["values"] == [1550.0]
+    assert series.point_series(store, "icon-ch2", "2026111606", 42.5, 7.0)["vars"]["snowlmt"]["values"] == [None]
 
 
 def test_synoptic_chart_own_area_combined_entry(client):

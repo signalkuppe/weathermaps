@@ -108,7 +108,8 @@ def regridder_for(client: httpx.Client, run: datetime, uuid: str, bbox: BBox) ->
 
 def fetch(client: httpx.Client, run: datetime, step: int, variable: Variable, bbox: BBox) -> Field:
     sel = variable.selectors["icon-d2"]
-    msgs = decode_unstructured(_download(client, url(run, step, variable), f"{run:%Y%m%d%H} +{step}h"))
+    at = 0 if sel.constant else step  # terrain: published at step 0 only
+    msgs = decode_unstructured(_download(client, url(run, at, variable), f"{run:%Y%m%d%H} +{at}h"))
     if sel.short_name:
         msgs = [m for m in msgs if m["short_name"] == sel.short_name]
     if sel.step_range_prefix:

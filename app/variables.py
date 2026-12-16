@@ -51,6 +51,8 @@ class GribSelector:
     # raw fields go to Variable.combine, which derives the one to store
     dew: "GribSelector | None" = None
     pressure: "GribSelector | None" = None
+    # time-invariant field (terrain): a single message at step 0, published with every run (or in the grid constants)
+    constant: bool = False
 
 
 @dataclass(frozen=True)
@@ -562,20 +564,55 @@ register(
 )
 
 
-# Snowfall limit (ICON-2I RUC only, which has no freezing level): height where precipitation turns from rain to snow,
-# from the wet-bulb temperature; missing where there is no transition (all above or below)
+# Snowfall limit, as published by the ICON models (SNOWLMT): height where the wet bulb drops to +1.3 °C, about where
+# precipitation turns from rain to snow. ICON-2I RUC gets it through the copy of the ICON-2I selectors below. Missing
+# where there is no transition: mostly snow down to the ground, in the mountains. Not computed for the other models:
+# with their few pressure levels it came out up to 300-400 m too low above 2000 m.
 register(
     Variable(
         id="snowlmt",
         label="Quota neve",
         units="m",
         kind="instant",
-        selectors={"icon-2i-ruc": GribSelector(param="SNOWLMT", levtype="isothermZero", levelist="0")},
-        convert={"icon-2i-ruc": _hzero_m},
+        selectors={
+            "icon-d2": GribSelector(param="snowlmt", levtype="single-level"),
+            "icon-2i": GribSelector(param="SNOWLMT", levtype="isothermZero", levelist="0"),
+            # MeteoSwiss: ecCodes does not know the name (short name "unknown"): not filtered by name
+            "icon-ch2": GribSelector(param="SNOWLMT"),
+            "icon-ch1": GribSelector(param="SNOWLMT"),
+        },
+        convert={m: _hzero_m for m in ("icon-d2", "icon-2i", "icon-ch2", "icon-ch1")},
         scale=HZERO_SCALE,
         decimals=0,
         rank="asc",  # ranking: lowest snowfall limit first
         contours={"label": "Isolinee", "step": 250, "bold": [1000, 2000, 3000, 4000]},
+    )
+)
+
+
+# Model terrain height (m): fixed, one step per run. Only for the meteogram, where the freezing level and the snowfall
+# limit below the ground rest on a ground band instead of breaking the line. Hidden: no map.
+register(
+    Variable(
+        id="orog",
+        label="Quota del terreno",
+        units="m",
+        kind="instant",
+        selectors={
+            "gfs": GribSelector(var="HGT", level="surface"),
+            # ICON: HSURF (code 0,3,6), only at step 0; ICON-2I RUC does not publish it: it takes ICON-2I's, same grid
+            "icon-2i": GribSelector(param="HSURF", levtype="surface", levelist="0", constant=True),
+            "icon-d2": GribSelector(param="hsurf", levtype="single-level", constant=True),
+            # MeteoSwiss: in the grid constants file ("h"), the one the coordinates come from
+            "icon-ch2": GribSelector(param="HSURF", constant=True),
+            "icon-ch1": GribSelector(param="HSURF", constant=True),
+        },
+        convert={m: _identity for m in ("gfs", "icon-2i", "icon-d2", "icon-ch2", "icon-ch1")},
+        scale=HZERO_SCALE,
+        decimals=0,
+        hidden=True,
+        steps=[3],
+        extra={"constant": True},
     )
 )
 

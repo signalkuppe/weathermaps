@@ -8,7 +8,7 @@ byte-range requests, then only the messages of the needed steps are downloaded.
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 
@@ -84,6 +84,9 @@ def fetch(client: httpx.Client, run: datetime, step: int, variable: Variable, bb
     sel = variable.selectors[model_id]
     file_url = url(run, variable, root, prefix, model_id)
     offsets = message_offsets(client, file_url)
+    if sel.constant:  # terrain: one message (step "0m")
+        off, length = offsets[0]
+        return crop(decode_grib(_range(client, file_url, off, off + length - 1))[0], bbox)
     wanted = f"0-{step}" if sel.step_range_prefix == "0-" else str(step)
     # steps are hourly from 0: normally the right message is at index `step`
     candidates = [step] + [i for i in range(len(offsets)) if i != step]
@@ -123,6 +126,15 @@ class _Ruc:
         return url(run, variable, self.ROOT, self.PREFIX, self.MODEL.id)
 
     def fetch(self, client: httpx.Client, run: datetime, step: int, variable: Variable, bbox: BBox) -> Field:
+        if variable.selectors[self.MODEL.id].constant:
+            # terrain: not in the RUC folders; the same grid as ICON-2I, from its latest run (00/12) before this one
+            base = run.replace(hour=run.hour - run.hour % 12)
+            for back in range(4):
+                try:
+                    return fetch(client, base - timedelta(hours=12 * back), step, variable, bbox, model_id=self.MODEL.id)
+                except NotAvailable:
+                    continue
+            raise NotAvailable(f"ICON-2I RUC {run:%Y%m%d%H}: terreno ICON-2I non disponibile")
         return fetch(client, run, step, variable, bbox, self.ROOT, self.PREFIX, self.MODEL.id)
 
 

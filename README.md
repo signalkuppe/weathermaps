@@ -29,17 +29,17 @@ The app's interface is in Italian; the code, comments and documentation are in E
 
 Fields available per model:
 
-| Model          | Precipitation | T 850 hPa | RH and wind 850 hPa | T and wet bulb 2 m | Snow                          | Freezing level           |
-| -------------- | ------------- | --------- | ------------------- | ------------------ | ----------------------------- | ------------------------ |
-| GFS            | ✓             | ✓         | ✓                   | ✓                  | — (snowfall is not published) | ✓                        |
-| ECMWF (all 3)  | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not in the open data) |
-| ICON-2I        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        |
-| ICON-2I RUC    | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (snowfall limit instead) |
-| WRF            | ✓             | ✓         | ✓                   | T only             | —                             | —                        |
-| MOLOCH         | ✓             | ✓         | ✓                   | T only             | ✓                             | —                        |
-| ICON-D2        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        |
-| AROME          | ✓             | —         | —                   | —                  | ✓                             | —                        |
-| ICON-CH2 / CH1 | ✓             | —         | —                   | ✓                  | ✓                             | ✓                        |
+| Model          | Precipitation | T 850 hPa | RH and wind 850 hPa | T and wet bulb 2 m | Snow                          | Freezing level           | Snowfall limit |
+| -------------- | ------------- | --------- | ------------------- | ------------------ | ----------------------------- | ------------------------ | -------------- |
+| GFS            | ✓             | ✓         | ✓                   | ✓                  | — (snowfall is not published) | ✓                        | —              |
+| ECMWF (all 3)  | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not in the open data) | —              |
+| ICON-2I        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              |
+| ICON-2I RUC    | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not published)        | ✓              |
+| WRF            | ✓             | ✓         | ✓                   | T only             | —                             | —                        | —              |
+| MOLOCH         | ✓             | ✓         | ✓                   | T only             | ✓                             | —                        | —              |
+| ICON-D2        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              |
+| AROME          | ✓             | —         | —                   | —                  | ✓                             | —                        | —              |
+| ICON-CH2 / CH1 | ✓             | —         | —                   | ✓                  | ✓                             | ✓                        | ✓              |
 
 **Relative humidity and wind at 850 hPa** (about 1500 m) are a combined entry, "UR e vento 850": humidity in colour
 (from brown when dry to dark blue when saturated, a stop every 10% plus 95%) with the wind arrows on top. The AIFS and MOLOCH publish only the specific
@@ -78,6 +78,24 @@ excluding levels below the 2 m point. There is no interpolation across missing d
 profile: without a crossing, even with the whole column below zero, the value stays missing. The 500 hPa upper limit
 is about 5.5 km and varies in time; heights aloft are GFS geopotential heights. It is not a snow level and is not
 part of the model median.
+
+The **snowfall limit** ("Quota neve", `snowlmt`) is the height, in metres above sea level, where the wet bulb drops to
++1.3 °C going up: roughly where falling snow turns to rain. Only the ICON models (ICON-2I, ICON-2I RUC, ICON-D2,
+ICON-CH1, ICON-CH2) publish it ready-made (SNOWLMT), and only they have it. It is missing where there is no crossing,
+mostly where snow reaches the ground (in the mountains), and it is given even where no precipitation is forecast.
+Computing it for GFS, ECMWF and AIFS from their pressure levels was tried and dropped: checked against ICON-2I it came
+out 300–400 m too low above about 2000 m, with no levels between 850 and 700 hPa.
+In the meteogram it shares the freezing-level panel ("Zero termico e quota neve", same metre scale): a violet line,
+solid where the model gives precipitation in the step, dashed and faint where it is dry, read in the map cell like the
+precipitation. Where it is missing the tooltip says "neve fino al suolo" only if the step gives precipitation mostly as
+snow, otherwise "quota neve non disponibile". ICON-2I RUC, without a freezing level, shows the snowfall limit alone.
+Where a level is below the ground (no value from the model, or below the model terrain, which GFS keeps
+extrapolating) the line does not break: the height axis starts at the model terrain of the point (its height is the first number of the axis) and the line runs along it, thin and dotted, while the tooltip says "sotto il
+suolo". The models smooth the relief (on the Grigna, 2410 m, the 2 km cell is at about 1800 m): the levels are relative
+to the model ground. This is done only when a level is missing or within 500 m of the model ground; in the plains the
+axis stays as before. The model terrain (`orog`, hidden) is downloaded once per run, after the other fields: GFS HGT at
+the surface, ICON HSURF (ICON-2I RUC takes ICON-2I's, same grid; ICON-CH from the grid constants, cached by grid). It
+does not hold back a run: without it the line breaks.
 
 For each model **only the latest complete run** is shown. While the next run is coming out, the page shows
 its progress ("12Z in arrivo · 20/56 passi", i.e. "12Z incoming · 20/56 steps"); once complete it replaces the
@@ -221,6 +239,15 @@ The `.github/workflows/pages.yml` workflow runs once an hour on GitHub Actions: 
 data from cache, downloads missing steps (`scripts/fetch_once.py`), generates the static site
 (`scripts/build_static.py`) and publishes it on GitHub Pages. Only complete runs are published as maps.
 
+**A push to `main` publishes nothing.** The site is always built from the latest version tag (`v*`) on `main`, also in
+the hourly runs, which only bring new data. To publish a new version: add its section to `CHANGELOG.md`, tag the commit
+on `main` and push the tag; the next hourly run picks it up. To publish it at once, start the workflow by hand, with
+`page_only` if the version changes only `static/` and `CHANGELOG.md` (1-2 minutes instead of ~8):
+
+```bash
+gh workflow run pages.yml --ref main -f page_only=true
+```
+
 Fields are published in a compact format (`.bin`, values as 16-bit integers, `app/packed.py`): about a third of the
 JSON. The data files (fields, meteogram tiles and ensemble points) are also stored gzip-compressed: GitHub Pages
 compresses on the wire but counts the stored size against its 1 GB limit, and compressed the site weighs about a
@@ -294,9 +321,8 @@ Keep the external token valid and check the cron service's execution history.
 - ItaliaMeteo: [ICON-2I on MeteoHub](https://dati.agenziaitaliameteo.it/dataset/previsioni-meteorologiche-modello-icon-2i),
   CC-BY licence, "single variable" service (only the messages of the needed steps are downloaded).
 - ICON-2I RUC (rapid update cycle): [MeteoHub](https://meteohub.agenziaitaliameteo.it/nwp/ICON_2I_RUC/), the same
-  files as ICON-2I in another folder, a run every 3 hours up to +24h. No freezing level: it has the **snowfall limit**
-  instead ("Quota neve", height where precipitation turns from rain to snow, from the wet bulb), shown as a field of
-  its own; it is missing where the ground is above it. Left out of the model median (it would count ICON-2I twice).
+  files as ICON-2I in another folder, a run every 3 hours up to +24h. No freezing level (not published). Left out of
+  the model median (it would count ICON-2I twice).
 - WRF: [MeteoHub](https://meteohub.agenziaitaliameteo.it/nwp/), "single variable" service; only the GRIB2 message
   headers are read and the needed steps downloaded. Lambert grid remapped to ~1.6 km with the nearest point.
 - MOLOCH (CNR-ISAC): [MeteoHub](https://meteohub.agenziaitaliameteo.it/nwp/), same service as WRF, CC-BY-SA

@@ -82,7 +82,7 @@ def _json(site, path):
 
 def test_meta_and_runs(site):
     meta = _json(site, "data/meta.json")
-    assert meta["series"], "without `series` the popup does not show Grafico and Multimodel"
+    assert meta["series"], "without `series` the popup does not show Meteogramma and Multimodel"
     gfs = _json(site, "data/runs.json")["models"]["gfs"]
     assert [i["run"] for i in gfs] == [RUN, NEW] and gfs[1]["incoming"] is True
     assert set(gfs[0]["series"]) == {"native", "smooth"}

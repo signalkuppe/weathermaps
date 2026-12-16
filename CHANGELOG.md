@@ -3,10 +3,17 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
-## v1.1.1
+## v1.2.1
 
 - iPhone: quando la mappa si ricarica da sola dopo uno zoom veloce, torna allo stesso zoom e allo stesso punto invece che alla vista iniziale; se capita due volte di fila si ricarica comunque invece di restare bloccata.
 - iPhone: le immagini condivise tornano nitide come prima.
+
+## v1.2.0
+
+- Condivisione: nuovo formato Storia per Instagram, verticale a tutto schermo, con titolo e legenda fuori dalle zone coperte dai pulsanti di Instagram.
+- Menu dei modelli diviso in gruppi: Appena aggiornati, Globali e i modelli ad area limitata secondo il modello su cui si basano (LAM su base ECMWF, GFS, ICON e ARPEGE).
+- Quota neve, cioè la quota dove la neve diventa pioggia, per tutti i modelli ICON (ICON-2I, ICON-2I RUC, ICON-D2, ICON-CH1 e ICON-CH2) e per la mediana. Prima c'era solo per ICON-2I RUC.
+- Il "Grafico nel tempo" ora si chiama Meteogramma e mostra anche la quota neve, nello stesso riquadro dello zero termico. In montagna l'asse parte dalla quota del terreno del modello.
 
 ## v1.1.0
 

@@ -5,9 +5,14 @@ on:
     # fallback: the real trigger arrives every hour from an external service via workflow_dispatch, because GitHub
     # often delays or skips scheduled runs (see README, "Why once an hour")
     - cron: "17 * * * *"
-  workflow_dispatch: {} # hourly trigger from the external service (cron-job.org) and manual from the Actions tab
-  push:
-    branches: [main]
+  # hourly trigger from the external service (cron-job.org), manual from the Actions tab and, after a version tag, to
+  # publish it at once. There is no push trigger on purpose: a push to main must not change the published site
+  workflow_dispatch:
+    inputs:
+      page_only:
+        description: "Only the page, reusing the last generated site (release that touches only static/ and CHANGELOG.md)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,29 +39,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # the history with the tags is needed for the version shown next to the name (git describe)
+          fetch-depth: 0 # the history with the tags is needed for the released version and the one shown in the page
 
-      # interface-only push (every changed file in static/ or CHANGELOG.md): the site of the last full build is reused and only the
-      # page is replaced, without downloading and regenerating the map data (about 1-2 minutes instead of ~8).
-      # Hourly runs, manual runs, pushes that touch anything else and commits with "[full]" make the full build.
-      - name: Tipo di aggiornamento
-        id: kind
-        env:
-          BEFORE: ${{ github.event.before }}
+      # the site is always built from the latest version tag on main, also in the hourly runs that only bring new data:
+      # what is on main without a tag stays unpublished
+      - name: Passa all'ultima versione rilasciata
         run: |
-          kind=full
-          if [ "${{ github.event_name }}" = "push" ] && [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
-            if [ -n "$changed" ] && ! echo "$changed" | grep -qvE '^(static/|CHANGELOG\.md$)'; then kind=page; fi
-            # "[full]" in the last commit message forces the full build
-            if git log -1 --format=%B "$GITHUB_SHA" | grep -qF '[full]'; then kind=full; fi
-          fi
-          echo "kind=$kind" >> "$GITHUB_OUTPUT"
-          echo "Aggiornamento: $kind"
+          tag=$(git describe --tags --abbrev=0 --match 'v*')
+          git checkout --detach "$tag"
+          echo "Versione pubblicata: $tag" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Recupera sito precedente
         id: site
-        if: steps.kind.outputs.kind == 'page'
+        if: inputs.page_only
         uses: actions/cache/restore@v6
         with:
           path: public
@@ -78,7 +73,7 @@ jobs:
       # no site in the cache (evicted, first time) or an error here: the steps below make the full build instead
       - name: Aggiorna solo la pagina
         id: page
-        if: steps.kind.outputs.kind == 'page' && steps.site.outputs.cache-matched-key != ''
+        if: inputs.page_only && steps.site.outputs.cache-matched-key != ''
         continue-on-error: true
         run: python scripts/build_static.py --page-only public
 

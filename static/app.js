@@ -1801,13 +1801,15 @@
   // "change" as before, so the rest of the page does not know about the menus.
   const svgIcon = (paths, size = 24) =>
     `<svg viewBox="0 0 ${size} ${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  // Lucide (ISC): cloud-rain, thermometer, snowflake, wind, gauge, clock, x, chevron-right
+  // Lucide (ISC): cloud-rain, thermometer, snowflake, wind, gauge, globe, grid-3x3, clock, x, chevron-right
   const MENU_ICONS = {
     rain: svgIcon('<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>'),
     temp: svgIcon('<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>'),
     snow: svgIcon('<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>'),
     wind: svgIcon('<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>'),
     gauge: svgIcon('<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'),
+    globe: svgIcon('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'),
+    grid: svgIcon('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>'),
     clock: svgIcon('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
     close: svgIcon('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     chevron: svgIcon('<path d="m9 18 6-6-6-6"/>'),
@@ -1846,10 +1848,11 @@
   const minutesAgo = (ms) => Math.max(0, Math.round((Date.now() - ms) / 60000));
   const shortAge = (min) =>
     min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} g`;
-  function modelSub(m) {
+  function modelSub(m, withBase = true) {
     const run = (runs?.[m.id] || []).find((r) => !r.incoming)?.run;
     const base = !m.base ? "" : ["globale", "mediana"].includes(m.base) ? m.base : `base ${m.base}`;
-    return [run ? `${cycle(run)} ${fmtRunDay(run)}` : "nessuna corsa", base].filter(Boolean).join(" · ");
+    // in the grouped list the section already says it: only the run
+    return [run ? `${cycle(run)} ${fmtRunDay(run)}` : "nessuna corsa", withBase && base].filter(Boolean).join(" · ");
   }
 
   function modelRow(m, withAge) {
@@ -1865,7 +1868,7 @@
       `<span class="mm-icon">${modelIcon(m)}</span>` +
       `<span class="mm-name">${escapeHtml(m.label)}${late ? `<span class="mm-late" title="In ritardo: ${lateText(late)}"></span>` : ""}</span>` +
       age +
-      `<span class="mm-sub">${escapeHtml(modelSub(m))}</span></button>`
+      `<span class="mm-sub">${escapeHtml(modelSub(m, withAge))}</span></button>`
     );
   }
   function recentModels() {
@@ -1874,19 +1877,59 @@
       .sort((a, b) => arrivedAt(b.id) - arrivedAt(a.id))
       .slice(0, RECENT_COUNT);
   }
+  // "Tutti i modelli" in sections: the global models (and the median), then the limited-area models grouped by the
+  // model that drives them at the edges (`base` in meta.json). A LAM with no or an unknown base goes in "Altri LAM"
+  const LAM_BASES = [
+    ["IFS", "LAM su base ECMWF"],
+    ["GFS", "LAM su base GFS"],
+    ["ICON", "LAM su base ICON"],
+    ["ARPEGE", "LAM su base ARPEGE"],
+  ];
+  const isGlobal = (m) => m.base === "globale" || m.id === "mean";
+  function lamGroups() {
+    const lams = meta.models.filter((m) => !isGlobal(m));
+    const known = new Set(LAM_BASES.map((b) => b[0]));
+    return [
+      ...LAM_BASES.map(([base, title]) => [title, lams.filter((m) => m.base === base)]),
+      ["Altri LAM", lams.filter((m) => !known.has(m.base))],
+    ].filter((g) => g[1].length);
+  }
+  /** Splits the LAM groups, in order, into two columns as even as possible (a group is never cut). */
+  function splitGroups(groups) {
+    const w = (gs) => gs.reduce((t, g) => t + g[1].length + 0.6, 0); // a heading weighs about 0.6 rows
+    let best = groups.length;
+    let bestH = Infinity;
+    for (let k = 1; k <= groups.length; k++) {
+      const h = Math.max(w(groups.slice(0, k)), w(groups.slice(k)));
+      if (h < bestH) [best, bestH] = [k, h];
+    }
+    return [groups.slice(0, best), groups.slice(best)];
+  }
+  const groupHtml = ([title, models]) =>
+    `<div class="mm-subgroup" role="group" aria-label="${escapeHtml(title)}"><div class="mm-head mm-subhead">${MENU_ICONS.grid}${escapeHtml(title)}</div>` +
+    `${models.map((m) => modelRow(m, false)).join("")}</div>`;
   const closeBtn = `<button type="button" class="mm-close" aria-label="Chiudi" title="Chiudi">${MENU_ICONS.close}</button>`;
 
   // ----- contents (computer panel and phone sheet)
   function modelPanel(el) {
-    const models = meta.models;
-    const half = Math.ceil(models.length / 2);
+    const globals = meta.models.filter(isGlobal);
+    const half = Math.ceil(globals.length / 2);
+    const lams = lamGroups();
     el.className = "mm-pop mm-pop-models";
     el.innerHTML =
       `<div class="mm-recent"><div class="mm-head mm-head-recent">${MENU_ICONS.clock}Appena aggiornati</div>` +
       `${recentModels().map((m) => modelRow(m, true)).join("")}</div>` +
-      `<div class="mm-all"><div class="mm-head">Tutti i modelli${closeBtn}</div><div class="mm-cols">` +
-      `<div class="mm-col">${models.slice(0, half).map((m) => modelRow(m, false)).join("")}</div>` +
-      `<div class="mm-col">${models.slice(half).map((m) => modelRow(m, false)).join("")}</div></div></div>`;
+      `<div class="mm-all"><div class="mm-head">${MENU_ICONS.globe}Globali${closeBtn}</div><div class="mm-cols">` +
+      `<div class="mm-col">${globals.slice(0, half).map((m) => modelRow(m, false)).join("")}</div>` +
+      `<div class="mm-col">${globals.slice(half).map((m) => modelRow(m, false)).join("")}</div></div>` +
+      (lams.length
+        ? `<div class="mm-cols mm-cols-lam">` +
+          splitGroups(lams)
+            .map((col) => `<div class="mm-col">${col.map(groupHtml).join("")}</div>`)
+            .join("") +
+          `</div>`
+        : "") +
+      `</div>`;
   }
   function fieldPanel(el) {
     el.className = "mm-pop mm-pop-fields";
@@ -1915,8 +1958,17 @@
     el.innerHTML =
       `<section class="mm-group mm-group-recent"><div class="mm-sheet-sec"><span>Appena aggiornati</span>${MENU_ICONS.clock}</div>` +
       `<div class="mm-list">${recentModels().map((m) => modelRow(m, true)).join("")}</div></section>` +
-      `<section class="mm-group"><div class="mm-sheet-sec"><span>Tutti i modelli</span></div>` +
-      `<div class="mm-list">${meta.models.map((m) => modelRow(m, false)).join("")}</div></section>`;
+      `<section class="mm-group"><div class="mm-sheet-sec"><span>Globali</span>${MENU_ICONS.globe}</div>` +
+      `<div class="mm-list">${meta.models.filter(isGlobal).map((m) => modelRow(m, false)).join("")}</div></section>` +
+      (lamGroups().length
+        ? lamGroups()
+            .map(
+              ([title, models]) =>
+                `<section class="mm-group"><div class="mm-sheet-sec"><span>${escapeHtml(title)}</span>${MENU_ICONS.grid}</div>` +
+                `<div class="mm-list" role="group" aria-label="${escapeHtml(title)}">${models.map((m) => modelRow(m, false)).join("")}</div></section>`,
+            )
+            .join("")
+        : "");
   }
   function fieldSheet(el) {
     el.className = "mm-sheet-body mm-sheet-fields";
@@ -5628,7 +5680,7 @@
       (meta.series
         ? '<div class="pt-pop-btns">' +
           (state.run
-            ? '<button type="button" class="pt-pop-chart" title="Grafico nel tempo">Grafico</button>'
+            ? '<button type="button" class="pt-pop-chart" title="Meteogramma">Meteogramma</button>'
             : "") +
           (meta.series
             ? '<button type="button" class="pt-pop-chart pt-pop-multi" title="Precipitazione e temperatura a 850 hPa di tutti i modelli">Multimodel</button>'
@@ -5816,13 +5868,19 @@
     "4:3": [1600, 1200],
     "1:1": [1200, 1200],
     "16:9": [1600, 900],
+    // Instagram story: full screen on the phone. The map shows in the middle, header and legend sit in opaque bands
+    // above and below it (drawStoryDecor), clear of the parts Instagram covers with its own buttons
+    story: [1080, 1920],
   };
   // "Full": the proportions of all the space available for the frame (the whole map on screen, minus the dialog's
   // bars), updated at every layout. Short side 1200 px like 1:1, so header and legend fit; long side at most 2400
   // (very wide or tall windows: the short side shrinks instead, the proportions stay those of the space).
   let fullAspect = 4 / 3;
   const SHARE_FORMATS = ["full", ...Object.keys(RATIOS)];
-  const FORMAT_NAMES = { full: "Full" };
+  const FORMAT_NAMES = { full: "Full", story: "Storia" };
+  // Lucide "instagram" (ISC)
+  const STORY_ICON =
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>';
   function dims(r) {
     if (r !== "full") return RATIOS[r];
     const a = Math.min(4, Math.max(0.25, fullAspect));
@@ -6110,6 +6168,12 @@
         b.type = "button";
         b.textContent = FORMAT_NAMES[k] || k;
         if (k === "full") b.title = "Tutto lo spazio disponibile";
+        if (k === "story") {
+          b.classList.add("share-story");
+          b.insertAdjacentHTML("afterbegin", STORY_ICON);
+          b.title = "Storia Instagram: verticale a tutto schermo (1080×1920)";
+          b.setAttribute("aria-label", "Storia Instagram");
+        }
         b.setAttribute("aria-pressed", String(k === crop.ratio));
         b.addEventListener("click", () => {
           crop.chosenRatio = k; // kept for the next openings
@@ -6273,6 +6337,7 @@
   /** Header (model, run, field, time), legend and credits over the image: in the final image and, over the live map,
    *  in the share frame's preview. */
   function drawDecor(ctx, OW, OH, texts) {
+    if (crop.ratio === "story") return drawStoryDecor(ctx, OW, OH, texts);
     // header top left: flag, model and run, field and time
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
@@ -6375,6 +6440,102 @@
     ctx.font = `400 13px ${FONT}`;
     ctx.fillStyle = "#5d6677";
     ctx.fillText(texts.attr, 24, OH - 12, OW - 48);
+  }
+
+  // Instagram story bands: Instagram covers ~250 px at the top (progress bar, profile) and ~250 px at the bottom
+  // (reply bar) with its own buttons, so the texts sit on the map side of each band and the outer part stays empty
+  const STORY_TOP = 360,
+    STORY_BOTTOM = 400;
+  /** Story layout: opaque band above the map with flag, title and time, band below with legend and credits. The map
+   *  shows in between (1080×1160), centred in the frame. */
+  function drawStoryDecor(ctx, OW, OH, texts) {
+    const M = 56; // side margins
+    const INK = "#1d2330",
+      MUTED = "#3d4656",
+      SOFT = "#5d6677";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, OW, STORY_TOP);
+    ctx.fillRect(0, OH - STORY_BOTTOM, OW, STORY_BOTTOM);
+    // thin line where the map starts and ends
+    ctx.fillStyle = "rgba(29,35,48,0.12)";
+    ctx.fillRect(0, STORY_TOP - 2, OW, 2);
+    ctx.fillRect(0, OH - STORY_BOTTOM, OW, 2);
+
+    // top band, from the map upwards: subtitle (up to 2 lines), then flag and title
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `500 30px ${FONT}`;
+    const sub = wrapLines(ctx, texts.sub, OW - 2 * M).slice(0, 2);
+    let y = STORY_TOP - 36 - (sub.length - 1) * 40;
+    ctx.fillStyle = MUTED;
+    sub.forEach((l, i) => ctx.fillText(l, M, y + i * 40, OW - 2 * M));
+    y -= 54;
+    const flag = state.extra === "none" ? crop.flag : null;
+    const fh = 34,
+      fw = flag
+        ? Math.round(fh * (flag.naturalWidth / flag.naturalHeight || 4 / 3))
+        : 0;
+    const fx = flag ? fw + 16 : 0;
+    if (flag) {
+      ctx.drawImage(flag, M, y - 30, fw, fh);
+      if (flag.dataset.border) {
+        ctx.strokeStyle = "rgba(29,35,48,0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(M + 0.75, y - 29.25, fw - 1.5, fh - 1.5);
+      }
+    }
+    ctx.fillStyle = INK;
+    ctx.font = `700 42px ${FONT}`;
+    ctx.fillText(texts.title, M + fx, y, OW - 2 * M - fx);
+
+    // bottom band, from the map downwards: unit, colour bar with values, author, credits
+    const { thresholds, colors } = texts.v.scale;
+    const cont = !!texts.v.scale.continuous;
+    const nseg = cont ? thresholds.length - 1 : thresholds.length;
+    const top = OH - STORY_BOTTOM;
+    ctx.fillStyle = MUTED;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText(texts.v.units, M, top + 50);
+    const bw = OW - 2 * M,
+      cw = bw / nseg,
+      ly = top + 70;
+    // values at least ~54 px apart, as in the page legend
+    const every = Math.max(1, Math.ceil(54 / cw), thresholds.length > 14 ? 2 : 1);
+    ctx.font = `500 22px ${FONT}`;
+    thresholds.forEach((t, i) => {
+      if (i < nseg) {
+        if (cont) {
+          const g = ctx.createLinearGradient(M + i * cw, 0, M + (i + 1) * cw, 0);
+          g.addColorStop(0, colors[i]);
+          g.addColorStop(1, colors[i + 1]);
+          ctx.fillStyle = g;
+        } else ctx.fillStyle = colors[i];
+        ctx.fillRect(M + i * cw, ly, cw + 0.5, 24);
+      }
+      ctx.fillStyle = MUTED;
+      ctx.textAlign =
+        i === 0 ? "left" : i === thresholds.length - 1 && cont ? "right" : "center";
+      const skip =
+        (i === 0 && !cont && texts.v.scale.transparent_below == null) ||
+        i % every;
+      const zero = i === 0 && (t === 0.1 || texts.v.units === "mm/h");
+      if (!skip)
+        ctx.fillText(zero ? "0" : String(t).replace("-", "−"), M + i * cw, ly + 52);
+    });
+    ctx.textAlign = "left";
+    ctx.font = `400 22px ${FONT}`;
+    ctx.fillStyle = SOFT;
+    const by = "Realizzato da ";
+    ctx.fillText(by, M, ly + 98);
+    const byW = ctx.measureText(by).width;
+    ctx.font = `700 22px ${FONT}`;
+    ctx.fillStyle = INK;
+    ctx.fillText("signalkuppe.com", M + byW, ly + 98);
+    ctx.font = `400 17px ${FONT}`;
+    ctx.fillStyle = SOFT;
+    wrapLines(ctx, texts.attr, OW - 2 * M)
+      .slice(0, 2)
+      .forEach((l, i) => ctx.fillText(l, M, ly + 130 + i * 24));
   }
 
   // view in the modal: fixed frame in the centre (the largest that fits in the space), below it the captured map
@@ -6942,6 +7103,19 @@
   const CHART_MAX_PH = 280; // maximum height of a panel on screen: beyond that the curves stretch without saying more
   const CHART_R = 30; // inside the SVG, on the right: the precipitation accumulation scale and the last time on the axis
   chartUi.close.addEventListener("click", () => chartUi.dialog.close());
+  // more chart below the bottom edge (phones: taller panels, the dialog scrolls): a fade at the bottom says so,
+  // and goes away once the end is reached
+  const chartFade = () => {
+    const b = chartUi.body;
+    // a few px left (desktop) are not worth fading the days on the axis
+    b.classList.toggle(
+      "more-below",
+      b.scrollHeight - b.clientHeight - b.scrollTop > 24,
+    );
+  };
+  chartUi.body.addEventListener("scroll", chartFade, { passive: true });
+  new ResizeObserver(chartFade).observe(chartUi.body);
+  new MutationObserver(chartFade).observe(chartUi.body, { childList: true });
 
   /** Series at the point: from the server (api/series) or, on the static site, from the tiles that contain it (app/series.py):
    *  precipitation and snow from the nearest model cell, the same one the map tooltip reads (valueAt), the
@@ -7296,7 +7470,7 @@
     const text = document.createElement("p");
     text.textContent =
       `Qui ${baseLabel().toLowerCase()} totale è ${onChart.toFixed(dec)} ${u}, sulla mappa ${onMap.toFixed(dec)} ${u}. ` +
-      `Il grafico usa il punto di griglia più vicino (${series.lat.toFixed(2)} N, ${series.lon.toFixed(2)} E, a ` +
+      `Il meteogramma usa il punto di griglia più vicino (${series.lat.toFixed(2)} N, ${series.lon.toFixed(2)} E, a ` +
       `${km < 1 ? "meno di 1" : km.toFixed(1).replace(".", ",")} km), la mappa la cella del modello sotto la ` +
       `località: in montagna i valori cambiano molto in pochi km.`;
     details.append(summary, text);
@@ -7321,7 +7495,7 @@
         : "Ensemble non disponibile";
       chartUi.warn.hidden = true;
       chartUi.body.innerHTML =
-        '<div class="chart-empty">Carico il grafico…</div>';
+        '<div class="chart-empty">Carico il meteogramma…</div>';
       chartData = null;
       chartPin = null;
       try {
@@ -7354,7 +7528,7 @@
         if (chartContext !== request || !chartUi.dialog.open) return;
         const message = document.createElement("div");
         message.className = "chart-empty";
-        message.textContent = `Grafico non disponibile: ${e.message}`;
+        message.textContent = `Meteogramma non disponibile: ${e.message}`;
         chartUi.body.replaceChildren(message);
       }
       return;
@@ -7371,7 +7545,7 @@
       : "Nessuna corsa disponibile";
     chartUi.warn.hidden = true;
     chartUi.body.innerHTML =
-      '<div class="chart-empty">Carico il grafico…</div>';
+      '<div class="chart-empty">Carico il meteogramma…</div>';
     chartData = null;
     chartPin = null;
     try {
@@ -7400,8 +7574,8 @@
       message.className = "chart-empty";
       // with a new run incoming the reason is almost always the update: say so clearly
       message.textContent = (runs[model] || []).some((r) => r.incoming)
-        ? "Il modello si sta aggiornando: il grafico sarà disponibile fra poco, appena la nuova corsa è completa."
-        : `Grafico non disponibile: ${e.message}`;
+        ? "Il modello si sta aggiornando: il meteogramma sarà disponibile fra poco, appena la nuova corsa è completa."
+        : `Meteogramma non disponibile: ${e.message}`;
       chartUi.body.replaceChildren(message);
     }
   }
@@ -9341,31 +9515,136 @@
         grid: 1, // a line every degree, or every 2, 4... with wide ranges
         tip: () => "T 850 hPa",
       });
-    // freezing level: the model gives no value where it is below the ground (the whole column below 0 °C, e.g. on high
+    // freezing level and snowfall limit (ICON models), one panel with one height scale: the snowfall limit is a dashed
+    // violet line (the colour of snow in the bars), solid where the model gives precipitation in the step that ends
+    // there, faint where it is dry (the model gives a snowfall limit even with clear skies). The model gives no value
+    // where the level is below the ground (the whole column below 0 °C, or snow down to the ground, e.g. on high
     // peaks); if it is below the ground for the whole series there is nothing to draw
-    if (V.hzero?.values.some((x) => x != null)) {
-      const data = points(V.hzero);
+    // ground: height of the model terrain at the point (orog, one value per run). With it the levels below the
+    // ground rest on a brown band instead of breaking the line, and the panel is drawn even when they are always below
+    const ground = series.vars.orog?.values.find((x) => x != null) ?? null;
+    const hasZero =
+        V.hzero?.values.some((x) => x != null) || (!!V.hzero && ground != null),
+      hasSnowLimit =
+        V.snowlmt?.values.some((x) => x != null) ||
+        (!!V.snowlmt && ground != null);
+    if (hasZero || hasSnowLimit) {
+      const main = hasZero ? V.hzero : V.snowlmt;
+      const limitAt = new Map(
+        V.snowlmt ? V.snowlmt.steps.map((x, i) => [x, V.snowlmt.values[i]]) : [],
+      );
+      // precipitation and snow in the step ending at x (from the totals since the start)
+      const rainAt = new Map(
+        (rawRain?.steps || []).map((x, i) => [x, rawRain.values[i]]),
+      );
+      const snowTotAt = new Map(
+        (series.vars.sf?.steps || []).map((x, i) => [x, series.vars.sf.values[i]]),
+      );
+      const inStep = (at, x, prev) => {
+        const cur = at.get(x),
+          before = prev > 0 ? at.get(prev) : 0;
+        return cur == null || before == null ? null : Math.max(0, cur - before);
+      };
+      const wet = (x, prev) => (inStep(rainAt, x, prev) ?? 0) >= 0.1;
+      // where the snowfall limit is missing the model almost always has snow down to the ground, but not always: say
+      // so only when the step gives precipitation, mostly as snow (cm of snow = mm of water, 10:1)
+      const groundSnow = (x, prev) => {
+        const rain = inStep(rainAt, x, prev),
+          snow = inStep(snowTotAt, x, prev);
+        return rain != null && snow != null && rain >= 0.1 && snow >= rain / 2;
+      };
+      const data = points(main).map((d, j, all) => {
+        const prev = j > 0 ? all[j - 1].x : (from ?? 0);
+        const y2 = hasZero && hasSnowLimit ? (limitAt.get(d.x) ?? null) : undefined;
+        const limit = hasZero ? y2 : d.y;
+        return {
+          ...d,
+          ...(y2 !== undefined ? { y2 } : {}),
+          ground: limit == null && groundSnow(d.x, prev),
+        };
+      });
+      const limit = hasZero ? data.map((d) => ({ x: d.x, y: d.y2 })) : data;
+      // ground band only where it matters: some level missing (below the ground) or within 500 m of it; in the plains
+      // (Milano: ground 130 m, levels above 1300 m) it would only squash the lines
+      const levels = data.flatMap((d) => [d.y, d.y2]).filter((y) => y != null);
+      const shownGround =
+        ground != null &&
+        (data.some((d) => d.y == null || d.y2 === null) ||
+          Math.min(...levels) - ground < 500)
+          ? ground
+          : null;
+      if (shownGround != null)
+        // values below the model ground (GFS goes on extrapolating them) are below the ground like the missing ones:
+        // on the ground line, "sotto il suolo" in the tooltip, out of the scale
+        data.forEach((d, j) => {
+          const prev = j > 0 ? data[j - 1].x : (from ?? 0);
+          if (d.y != null && d.y < shownGround) d.y = null;
+          if (d.y2 != null && d.y2 < shownGround) d.y2 = null;
+          const limitValue = hasZero ? d.y2 : d.y;
+          d.ground = limitValue == null && groundSnow(d.x, prev);
+          if (hasZero && hasSnowLimit) limit[j].y = d.y2;
+        });
       // mostly missing: say why, otherwise a few dots look like broken data
       const missing = data.filter((d) => d.y == null).length;
       const lastValue = data.findLastIndex((d) => d.y != null);
-      // [long, short]: the short one if the long one does not fit next to the title (phones)
-      const info =
-        missing * 2 < data.length
+      const limitGaps =
+        hasZero && V.snowlmt && data.some((d) => d.y != null && d.y2 == null);
+      // [long, short, shortest]: the first that fits next to the title (phones)
+      const info = shownGround != null
+        ? undefined // the band shows it: the line rests on the ground
+        : !hasZero
+        ? missing * 2 < data.length
           ? undefined
-          : data.slice(0, lastValue).every((d) => d.y != null)
-            ? ["sotto il suolo per il resto del periodo", "poi sotto il suolo"]
-            : ["dove manca è sotto il suolo", "a tratti sotto il suolo"];
+          : ["a tratti non disponibile", "a tratti assente", "a tratti"]
+        : missing * 2 >= data.length
+          ? data.slice(0, lastValue).every((d) => d.y != null)
+            ? ["sotto il suolo per il resto del periodo", "poi sotto il suolo", "poi sotto suolo"]
+            : ["dove manca è sotto il suolo", "a tratti sotto il suolo", "manca a tratti"]
+          : limitGaps
+            ? hasSnowLimit
+              ? ["quota neve a tratti non disponibile", "quota neve a tratti", "q. neve a tratti"]
+              : ["quota neve non disponibile qui", "quota neve assente", "q. neve assente"]
+            : undefined;
       panels.push({
-        title: "Zero termico",
+        title: !hasZero
+          ? "Quota neve"
+          : hasSnowLimit
+            ? "Zero termico e quota neve"
+            : "Zero termico",
         unit: "m",
         kind: "line",
-        color: "#0b7285",
+        color: hasZero ? "#0b7285" : SNOW_BAR,
+        ground: shownGround,
+        dashed: !hasZero, // ICON-2I RUC: only the snowfall limit, drawn like in the other models
         data,
         info,
+        // second line on the same scale; `wet` tells the steps with precipitation
+        snowLimit: hasZero && hasSnowLimit ? { data: limit, color: SNOW_BAR } : null,
+        wetAt: (d, j, arr) => wet(d.x, j > 0 ? arr[j - 1].x : (from ?? 0)),
         dec: 0,
         grid: 250, // a line every 250 m, or every 500, 1000... with wide ranges
         span: 1000, // at least 1000 m on the axis: a few values (freezing level mostly below the ground) do not look broken
-        tip: () => "Zero termico",
+        tip: () => (hasZero ? "Zero termico" : "Quota neve"),
+        // tooltip: "Zero termico 1850 m · quota neve 1550 m"; where the limit is missing "neve fino al suolo" (snow in
+        // the step) or "quota neve non disponibile"
+        extra: hasZero && V.snowlmt
+          ? (d, b) =>
+              d.y2 != null
+                ? ` · quota neve ${b(fmt(d.y2, 0))} m`
+                : d.ground
+                  ? " · neve fino al suolo"
+                  : " · quota neve non disponibile"
+          : null,
+        // missing value replaced by the text (no "— m"): freezing level below the ground (still followed by the
+        // snowfall limit, e.g. "sotto il suolo · neve fino al suolo"), or the reason for the missing snowfall limit (RUC)
+        valueText: (d, b) =>
+          d.y != null
+            ? null
+            : hasZero
+              ? `sotto il suolo${V.snowlmt ? (d.ground ? " · neve fino al suolo" : d.y2 != null ? ` · quota neve ${b(fmt(d.y2, 0))} m` : " · quota neve non disponibile") : ""}`
+              : d.ground
+                ? "neve fino al suolo"
+                : "non disponibile",
       });
     }
     if (V.u10 && V.v10) {
@@ -9408,7 +9687,10 @@
             : ""; // map accumulation (if chosen) and total since the start
       const snow =
         p.kind === "bar" && d.snow >= 0.05 ? ` (${b(fmt(d.snow, 1))} cm)` : ""; // snow, as in the title
-      return `${b(fmt(d.y, p.dec))} ${p.unit}${span && p.kind === "bar" ? ` in ${d.b - d.a}h` : ""}${snow}${extra}`;
+      const own = p.valueText?.(d, b);
+      if (own) return own; // missing snowfall limit (ICON-2I RUC): the reason instead of "— m"
+      const more = p.extra ? p.extra(d, b) : ""; // second line of the panel (snowfall limit)
+      return `${b(fmt(d.y, p.dec))} ${p.unit}${span && p.kind === "bar" ? ` in ${d.b - d.a}h` : ""}${snow}${extra}${more}`;
     };
     const pin =
       exportW && chartPin != null && steps.includes(chartPin) ? chartPin : null;
@@ -9430,9 +9712,11 @@
         panels.length * (HEAD + GAP);
       const weight = (p) => (p.kind === "bar" ? 1.4 : 1);
       const total = panels.reduce((s, p) => s + weight(p), 0);
+      // on phones the panels were squashed to the minimum (78 px): taller, and the dialog scrolls
+      const minH = (p) => (W < 600 ? Math.round(115 * Math.sqrt(weight(p))) : PH);
       for (const p of panels)
         p.h = Math.max(
-          PH,
+          minH(p),
           Math.min(CHART_MAX_PH, Math.floor((free * weight(p)) / total)),
         );
     }
@@ -9457,7 +9741,10 @@
     // scale of each panel (ends and axis numbers), before drawing: the width of the numbers is needed
     const tickText = (t) => fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0);
     for (const p of panels) {
-      const vals = p.data.map((d) => d.y).filter((y) => y != null);
+      const vals = p.data
+        .flatMap((d) => [d.y, d.y2])
+        .concat(p.ground != null ? [p.ground] : []) // the axis starts at the model ground
+        .filter((y) => y != null);
       let lo = p.kind === "bar" ? 0 : Math.min(...vals),
         hi = Math.max(p.min ?? -Infinity, ...vals);
       if (p.zero) {
@@ -9501,6 +9788,11 @@
         const ticks = [];
         for (let t = a; t <= b + 1e-9; t += step) ticks.push(t);
         p.scale = { ticks, lo: a, hi: b, every };
+        if (p.ground != null && p.ground > a) {
+          // the axis starts at the model ground: what is below it is underground for the model
+          p.scale.lo = p.ground;
+          p.scale.ticks = ticks.filter((t) => t > p.ground);
+        }
         continue;
       }
       const ticks = niceTicks(lo, hi);
@@ -9516,7 +9808,8 @@
       const chars = Math.max(
         ...panels.flatMap((p) => p.scale.ticks.map((t) => tickText(t).length)),
       );
-      L = Math.ceil(chars * 6.6) + 5;
+      // phones: smaller axis numbers (.ch-ytick, 9.5 px, ~5.7 px per digit), more room for the chart
+      L = Math.ceil(chars * (!exportW && W < 600 ? 5.7 : 6.6)) + 5;
       pw = W - L - R;
     }
     let panelTop = 0;
@@ -9528,23 +9821,118 @@
       const { ticks, lo, hi, every } = p.scale;
       const Y = (y) => bot - ((y - lo) / (hi - lo || 1)) * PH;
       p.Y = Y;
+      // pixel height of a pinned value: below the ground on its own lifted dotted line (see drawLine), so the two
+      // dots of the freezing-level panel do not cover each other
+      p.pinY = (v, isLimit) =>
+        v == null
+          ? p.ground == null
+            ? null
+            : Y(p.ground) - (isLimit || p.dashed ? 2.5 : 5)
+          : Y(p.ground == null ? v : Math.max(v, p.ground));
+      // both levels below the ground: the two pinned dots side by side, left and right of the time line
+      p.pinDx = (d) =>
+        p.snowLimit && p.ground != null && d && d.y == null && d.y2 == null ? 4 : 0;
       p.top = top;
       p.bot = bot;
       const pd = pin != null ? valueAt(p, pin) : null;
+      // snowfall limit: solid where the step ending there has precipitation (p.wetAt), dashed and faint where it is dry
+      // levels below the ground (no value from the model) rest on the ground band, if the terrain is known; values
+      // already a little below it (the model stops giving them about at the ground) are drawn on it too
+      const atGround = (data) =>
+        p.ground == null
+          ? data
+          : data.map((d) => ({
+              ...d,
+              y: d.y == null ? p.ground : Math.max(d.y, p.ground),
+              under: d.y == null,
+            }));
+      // pixel height of a point: on the ground the lines are lifted a little (lift px) so they do not overlap
+      const yPx = (d, lift) => (d.under ? Y(p.ground) - lift : Y(d.y));
+      // line of the freezing-level panel by segments: along the ground (missing value) thin and dotted; the snowfall
+      // limit (limit = true) solid where the step ending there has precipitation (p.wetAt), dashed and faint where dry
+      const drawLine = (raw, color, limit) => {
+        const data = atGround(raw);
+        const lift = limit || p.dashed ? 2.5 : 5;
+        const runs = []; // [style, path, last index]
+        data.forEach((d, j) => {
+          const prev = data[j - 1],
+            next = data[j + 1];
+          if (d.y == null) return;
+          // single value from the model between missing ones (or between points on the ground): a dot, otherwise
+          // it is invisible or looks like part of the dotted line
+          if (!d.under && (prev?.y == null || prev.under) && (next?.y == null || next.under))
+            svg.push(
+              `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="2.5" fill="${color}"/>`,
+            );
+          if (prev?.y == null) return;
+          const style =
+            d.under || prev.under
+              ? "ground"
+              : !limit || p.wetAt(d, j, data)
+                ? "solid"
+                : "dry";
+          const seg = `L${X(d.x).toFixed(1)},${yPx(d, lift).toFixed(1)}`;
+          const last = runs[runs.length - 1];
+          if (last && last[0] === style && last[2] === j - 1) {
+            last[1] += seg;
+            last[2] = j;
+          } else
+            runs.push([style, `M${X(prev.x).toFixed(1)},${yPx(prev, lift).toFixed(1)}${seg}`, j]);
+        });
+        const attrs = {
+          solid: 'stroke-width="2" stroke-linecap="round"',
+          dry: 'stroke-opacity="0.6" stroke-width="1.5" stroke-dasharray="4 3"',
+          ground: 'stroke-opacity="0.8" stroke-width="1.5" stroke-dasharray="0.5 3.5" stroke-linecap="round"',
+        };
+        for (const [style, path] of runs)
+          svg.push(
+            `<path d="${path}" fill="none" stroke="${color}" ${attrs[style]} stroke-linejoin="round"/>`,
+          );
+      };
+      const drawLimit = (raw, color) => drawLine(raw, color, true);
+      if (p.ground != null && p.kind === "line")
+        // model terrain: the axis starts there, its height is the first number. The
+        // model smooths the relief (Grigna 2410 m, model cell about 1800 m): the levels are relative to its ground
+        // (the bottom edge of the panel is already a line): only its height, at the right of the title line
+        {
+          // long text if it fits after the title (widths estimated as for the notices), "suolo 1788 m" on phones
+          const titleW = Math.ceil(p.title.length * 7.3 + (p.unit.length + 3) * 6.3) + 12,
+            long = `suolo del modello ${fmt(p.ground, 0)} m`,
+            text = titleW + long.length * 6.4 <= L + pw ? long : `suolo ${fmt(p.ground, 0)} m`;
+          svg.push(
+            `<text class="ch-tick" x="${L + pw}" y="${top - 20}" text-anchor="end">${text}</text>`,
+          );
+        }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
         `<text class="ch-title" x="0" y="${top - 20}">${p.title}<tspan class="ch-note" dx="4">(${p.unit})${p.note ? " · " + p.note : ""}</tspan></text>`,
       );
+      // axis from the model ground: the panel is closed by an ordinary grid line there; a grid line within 8 px of
+      // it would look like a double edge
+      if (p.ground != null && p.kind === "line")
+        svg.push(
+          `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(p.ground)}" y2="${Y(p.ground)}"/>`,
+        );
       for (const t of ticks) {
+        if (p.ground != null && Math.abs(Y(t) - Y(p.ground)) < 8) continue;
         svg.push(
           `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(t)}" y2="${Y(t)}"/>`,
         );
         // grid panels: numbers only on the lines that are multiples of `every` (the others are left blank)
-        if (!every || Math.abs(t / every - Math.round(t / every)) < 1e-9)
+        if (
+          (!every || Math.abs(t / every - Math.round(t / every)) < 1e-9) &&
+          // the model ground has its own number (below): no other number too close to it
+          (p.ground == null || Math.abs(Y(t) - Y(p.ground)) >= 12)
+        )
           svg.push(
-            `<text class="ch-tick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
+            `<text class="ch-tick ch-ytick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
           );
       }
+      if (p.ground != null && p.kind === "line")
+        // the axis starts at the model ground: its height is the first number
+        svg.push(
+          `<text class="ch-tick ch-ytick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
+        );
       if (p.zero && lo < 0 && hi > 0)
         svg.push(
           `<line class="ch-zero" x1="${L}" x2="${L + pw}" y1="${Y(0)}" y2="${Y(0)}"/>`,
@@ -9589,7 +9977,7 @@
           for (const t of cticks)
             svg.push(
               // decimals of the step: with 0.5 or 2.5 the labels were rounded and repeated ("0 1 1 2")
-              `<text class="ch-tick ch-acc-tick" x="${L + pw + 5}" y="${Yc(t) + 3.5}">${fmt(t, Number.isInteger(cstep) ? 0 : 1)}</text>`,
+              `<text class="ch-tick ch-ytick ch-acc-tick" x="${L + pw + 5}" y="${Yc(t) + 3.5}">${fmt(t, Number.isInteger(cstep) ? 0 : 1)}</text>`,
             );
         }
         const flakes = []; // columns with snow: snowflake on top
@@ -9616,28 +10004,44 @@
             `<text x="${f.x.toFixed(1)}" y="${f.y.toFixed(1)}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="${SNOW_BAR}">\u2744\uFE0E</text>`,
           );
         if (accLine) svg.push(accLine);
+      } else if (p.dashed) {
+        // only the snowfall limit (ICON-2I RUC): drawn like the second line of the other models
+        drawLimit(p.data, p.color, p);
+        const py1 = pd ? p.pinY(pd.y, false) : null;
+        if (py1 != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${py1.toFixed(1)}" r="4" fill="${p.color}"/>`;
       } else {
-        let path = "",
-          pen = false;
-        p.data.forEach((d, j) => {
-          if (d.y == null) {
+        if (p.ground != null) drawLine(p.data, p.color, false);
+        else {
+          let path = "",
             pen = false;
-            return;
-          }
-          path += `${pen ? "L" : "M"}${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
-          pen = true;
-          // isolated value (missing before and after, e.g. the freezing level above the ground for one step only):
-          // a line of a single point is invisible, so a dot
-          if (p.data[j - 1]?.y == null && p.data[j + 1]?.y == null)
-            svg.push(
-              `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="3" fill="${p.color}"/>`,
-            );
-        });
-        svg.push(
-          `<path d="${path}" fill="none" stroke="${p.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
-        );
-        if (pd && pd.y != null)
-          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y).toFixed(1)}" r="4" fill="${p.color}"/>`;
+          p.data.forEach((d, j) => {
+            if (d.y == null) {
+              pen = false;
+              return;
+            }
+            path += `${pen ? "L" : "M"}${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
+            pen = true;
+            // isolated value (missing before and after, e.g. the freezing level above the ground for one step only):
+            // a line of a single point is invisible, so a dot
+            if (p.data[j - 1]?.y == null && p.data[j + 1]?.y == null)
+              svg.push(
+                `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="3" fill="${p.color}"/>`,
+              );
+          });
+          svg.push(
+            `<path d="${path}" fill="none" stroke="${p.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
+          );
+        }
+        if (p.snowLimit) drawLimit(p.snowLimit.data, p.snowLimit.color, p);
+        const py = pd ? p.pinY(pd.y, false) : null,
+          py2 = pd && p.snowLimit ? p.pinY(pd.y2, true) : null;
+        if (py != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${(X(pin) - p.pinDx(pd)).toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color}"/>`;
+        if (py2 != null)
+          p.pinDot =
+            (p.pinDot || "") +
+            `<circle class="ch-pin-dot" cx="${(X(pin) + p.pinDx(pd)).toFixed(1)}" cy="${py2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
       }
       if (p.arrows) {
         // arrows pointing where the wind goes, one every ~22 px
@@ -9657,7 +10061,7 @@
             Math.ceil(p.title.length * 7.3 + (p.unit.length + 3) * 6.3) + 8,
           room = W - R - bx,
           text =
-            p.info.find((t) => t.length * 6.2 + 16 <= room) ??
+            p.info.find((t) => t.length * 6.6 + 16 <= room) ?? // 6.6: margin, 6.2 overflowed on phones
             p.info[p.info.length - 1],
           bw = Math.ceil(text.length * 6.2) + 16,
           bh = 19,
@@ -9808,9 +10212,16 @@
       pinDots.innerHTML = panels
         .map((p) => {
           const d = p.kind === "line" ? valueAt(p, chartPin) : null;
-          return d && d.y != null
-            ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(d.y).toFixed(1)}" r="4" fill="${p.color}"/>`
-            : "";
+          const y = d && p.pinY ? p.pinY(d.y, false) : null,
+            y2 = d && p.snowLimit ? p.pinY(d.y2, true) : null;
+          return (
+            (y != null
+              ? `<circle class="ch-pin-dot" cx="${(X(chartPin) - p.pinDx(d)).toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.color}"/>`
+              : "") +
+            (y2 != null
+              ? `<circle class="ch-pin-dot" cx="${(X(chartPin) + p.pinDx(d)).toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
+              : "")
+          );
         })
         .join("");
     };
@@ -9980,7 +10391,7 @@
 
   // ---------- menu of a map point: right click (mouse) or tap (touch) on the map.
   // Header with the value at the point and the coordinates; Condividi (image with marker and value),
-  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Grafico nel tempo, Multimodel.
+  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Meteogramma, Multimodel.
   const mapMenu = document.createElement("div");
   mapMenu.className = "map-menu";
   mapMenu.hidden = true;
@@ -10107,7 +10518,7 @@
       `</div>` +
       `<button type="button" role="menuitem" data-act="share">Condividi questo punto</button>` +
       `<button type="button" role="menuitem" data-act="place">Aggiungi alle località</button>` +
-      `<button type="button" role="menuitem" data-act="chart">Grafico nel tempo</button>` +
+      `<button type="button" role="menuitem" data-act="chart">Meteogramma</button>` +
       (meta.series
         ? `<button type="button" role="menuitem" data-act="multi" title="Precipitazione e temperatura a 850 hPa di tutti i modelli">Multimodel</button>`
         : "");
