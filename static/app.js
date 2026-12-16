@@ -8606,7 +8606,8 @@
         Math.floor((pw + L) / (entryW + 18)),
       ),
       legRows = Math.ceil(lines.length / per),
-      LEG = 14 + legRows * 18;
+      LEG_GAP = 12, // space between the days on the axis and the legend
+      LEG = LEG_GAP + 14 + legRows * 18;
     const fitH =
       exportH ||
       (chartUi.body.clientHeight > 320 ? chartUi.body.clientHeight - 12 : null);
@@ -8671,7 +8672,7 @@
     const colW = (pw + L) / per;
     sorted.forEach((l, i) => {
       const x = (i % per) * colW,
-        y = yBot + AXIS + 4 + Math.floor(i / per) * 18;
+        y = yBot + AXIS + LEG_GAP + 4 + Math.floor(i / per) * 18;
       svg.push(
         `<line ${l.mean ? 'class="ch-ens-mean" ' : `stroke="${l.color}" `}x1="${x}" x2="${x + 14}" y1="${y}" y2="${y}" stroke-width="3" stroke-linecap="round"/>`,
         // ch-leg: own font (in the image a text without the title class would keep the serif system font)
