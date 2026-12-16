@@ -9685,18 +9685,12 @@
           );
       };
       const drawLimit = (raw, color) => drawLine(raw, color, true);
-      if (p.ground != null && p.kind === "line") {
-        // model terrain: the bottom of the axis, a grey line with its height. The model smooths the relief (Grigna
-        // 2410 m, model cell about 1800 m): the levels are relative to its ground
-        const gy = Y(p.ground);
+      if (p.ground != null && p.kind === "line")
+        // model terrain: the axis starts there, with an ordinary grid line and its height as the first number. The
+        // model smooths the relief (Grigna 2410 m, model cell about 1800 m): the levels are relative to its ground
         svg.push(
-          `<line x1="${L}" x2="${L + pw}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#868e96" stroke-width="1.5"/>`,
+          `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(p.ground)}" y2="${Y(p.ground)}"/>`,
         );
-        // labels over everything (grid and curves), with a white halo: pushed at the end of the panel
-        p.groundLabels = [
-          `<text class="ch-tick" x="${L + 3}" y="${(gy + 10).toFixed(1)}" style="font-size:9px">suolo del modello</text>`,
-        ];
-      }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
         `<text class="ch-title" x="0" y="${top - 20}">${p.title}<tspan class="ch-note" dx="4">(${p.unit})${p.note ? " · " + p.note : ""}</tspan></text>`,
@@ -9841,7 +9835,6 @@
           );
         });
       }
-      if (p.groundLabels) svg.push(...p.groundLabels);
       if (p.info) {
         // notice next to the title, like the chart notices (amber). Widths estimated from the characters: title
         // 12.5 px bold ~7.3 px, unit 11.5 px ~6.3 px, box text 11.5 px ~6.2 px
