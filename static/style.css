@@ -5042,6 +5042,23 @@ body.ens-mode .badge {
   flex-direction: column;
   gap: 2px;
 }
+/* the LAM groups ("LAM su base ECMWF"...), under a line, each with a heading like "Globali" */
+.mm-cols-lam {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.mm-subgroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mm-subgroup + .mm-subgroup {
+  margin-top: 12px;
+}
+.mm-subhead {
+  margin-bottom: 4px;
+}
 .mm-model {
   display: grid;
   grid-template-columns: 20px 1fr auto;
