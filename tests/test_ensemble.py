@@ -31,6 +31,16 @@ def test_gefs_index_temperature_and_last_6h_precipitation():
         ensemble.gefs_ranges(IDX, 18)
 
 
+def test_gefs_freezing_level_index():
+    idx = "1:0:d=2026111500:HGT:surface:12 hour fcst:ENS=+1\n2:700:d=2026111500:HGT:0C isotherm:12 hour fcst:ENS=+1\n" \
+          "3:900:d=2026111500:RH:0C isotherm:12 hour fcst:ENS=+1\n"
+    assert ensemble.gefs_ranges(idx, 12, ("hzero",)) == {"hzero": (700, 899)}
+    run = ensemble.datetime(2026, 12, 16, 6)
+    assert ensemble.gefs_url(run, "p01", 24, "b").endswith("/06/atmos/pgrb2bp5/gep01.t06z.pgrb2b.0p50.f024")
+    with pytest.raises(LookupError):
+        ensemble.gefs_ranges(IDX, 12, ("hzero",))
+
+
 def test_ens_index_and_member_blocks():
     recs = []
     for k in range(1, 51):  # t850 of the 50 members one after the other, precipitation elsewhere (and out of order)
@@ -78,6 +88,36 @@ def test_ecmwf_precipitation_from_accumulated_to_6h(tmp_path: Path):
     d = ensemble.point_series(store, "ecmwf", 45.5, 10)
     assert d["control"] is None and len(d["members"]) == 50 and d["steps"][-1] == 360
     assert d["tp"][0][:3] == [1.0, 1.0, 1.0]  # accumulated 1, 2, 3 mm -> 1 mm every 6 hours
+
+
+def test_freezing_level_offered_only_when_complete(tmp_path: Path):
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    _fill(store, GFS)
+
+    def save(member, step, value):
+        store.save(GFS.store_id, RUN, f"hzero.{member}", step,
+                   Field(values=np.full((3, 3), value, np.float32), lat0=45, lon0=9, dlat=0.5, dlon=0.5))
+
+    for k, m in enumerate(GFS.members):
+        for s in GFS.steps:
+            if (m, s) != ("p30", 384):
+                save(m, s, np.nan if (k, s) == (2, 12) else 1500.4 + k)
+    assert ensemble.latest_complete(store, GFS) == RUN  # the run is shown without waiting for it
+    assert ensemble.info(store)["gfs"]["fields"] == ["t850", "tp"]
+    assert "hzero" not in ensemble.point_series(store, "gfs", 45.5, 10)
+    save("p30", 384, 1500)
+    assert ensemble.info(store)["gfs"]["fields"] == ["t850", "tp", "hzero"]
+    d = ensemble.point_series(store, "gfs", 45.5, 10)
+    assert d["hzero"][1][0] == 1501 and d["hzero"][2][:3] == [1502, None, 1502]  # whole metres, missing stays missing
+    assert d["op"] is None
+    for s in GFS.steps:  # operational run without its freezing level: the other fields stay
+        for v in ("t850", "tp"):
+            store.save(GFS.store_id, RUN, f"{v}.op", s,
+                       Field(values=np.ones((3, 3), np.float32), lat0=45, lon0=9, dlat=0.5, dlon=0.5))
+    assert set(ensemble.point_series(store, "gfs", 45.5, 10)["op"]) == {"t850", "tp"}
+    save("op", 6, 1800)
+    op = ensemble.point_series(store, "gfs", 45.5, 10)["op"]
+    assert op["hzero"][:2] == [1800, None]
 
 
 def test_ensemble_api(tmp_path: Path):

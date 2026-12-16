@@ -7,6 +7,10 @@ all four runs (00, 06, 12, 18 UTC), ECMWF for the 00 and 12 UTC runs (its 06/18 
 - GFS (GEFS 0.5°, NOAA open data on AWS, noaa-gefs-pds): control c00 and 30 members p01...p30, up to +384h. One file
   per member and step: the .idx index is read and then only the two fields. Precipitation is already in 6-hour
   intervals (0-6, 6-12...). The 0.25° ensemble has no temperature at 850 hPa.
+  The height of the freezing level ("hzero") is published too, in the secondary files (pgrb2b), and is downloaded after
+  the other two fields: a run is shown without waiting for it, and the page offers it once all members have it. Only
+  for GFS: the ECMWF and AIFS ensembles do not publish it (it would have to be computed from temperature and height at
+  several levels for 50 members, gigabytes per run).
 - ECMWF (ENS 0.25°, ECMWF open data): 50 perturbed members (the control is not in the open data), up to +360h. One
   file per step with all members: the index is read and then, for each field, the block of the 50 members (they are
   one after the other). Precipitation is accumulated since the start of the run, in metres: in the points for the
@@ -39,10 +43,12 @@ import numpy as np
 from .grid import Field, crop, decode_grib
 from .sources import ModelInfo, NotAvailable, aifs, make_client, run_id
 from .store import Store
+from .variables import _hzero_m
 
 log = logging.getLogger("weathermaps.ensemble")
 
-VARS = ("t850", "tp")
+VARS = ("t850", "tp")  # needed for a run to be complete
+HZERO = "hzero"  # height of the freezing level (m), optional: see Source.hzero_download
 RETRIES = 3
 DECIMALS = 1
 
@@ -59,6 +65,7 @@ class Source:
     tp_cumulative: bool  # precipitation accumulated since the start: differences are taken in the points
     download: Callable  # (client, run, rid, store, source) -> (downloaded, errors)
     op_download: Callable | None = None  # operational run of the same cycle, as the member OP
+    hzero_download: Callable | None = None  # freezing level of members and operational run, where it is published
 
 
 OP = "op"  # member name of the operational run
@@ -84,7 +91,10 @@ def _field(data: bytes, var: str, store: Store) -> Field:
     if not data.startswith(b"GRIB"):
         raise ValueError("risposta inattesa (non GRIB)")
     f = crop(decode_grib(data)[0], store.bbox)
-    values = f.values - 273.15 if var == "t850" else np.maximum(f.values, 0)
+    if var == HZERO:
+        values = _hzero_m(f.values)
+    else:
+        values = f.values - 273.15 if var == "t850" else np.maximum(f.values, 0)
     f.values = np.asarray(values, dtype=np.float32)
     return f
 
@@ -95,13 +105,14 @@ GEFS_ROOT = "https://noaa-gefs-pds.s3.amazonaws.com"
 GEFS_WORKERS = 12  # members downloaded together: with all 31 the home network dropped connections
 
 
-def gefs_url(run: datetime, member: str, step: int) -> str:
+def gefs_url(run: datetime, member: str, step: int, kind: str = "a") -> str:
+    """`kind`: "a" for the main fields, "b" for the secondary ones (freezing level)."""
     hh = f"{run.hour:02d}"
-    return f"{GEFS_ROOT}/gefs.{run:%Y%m%d}/{hh}/atmos/pgrb2ap5/ge{member}.t{hh}z.pgrb2a.0p50.f{step:03d}"
+    return f"{GEFS_ROOT}/gefs.{run:%Y%m%d}/{hh}/atmos/pgrb2{kind}p5/ge{member}.t{hh}z.pgrb2{kind}.0p50.f{step:03d}"
 
 
-def gefs_ranges(index_text: str, step: int) -> dict[str, tuple[int, int | None]]:
-    """Byte ranges (start, inclusive end or None = to the end) of the two fields in the wgrib2 index."""
+def gefs_ranges(index_text: str, step: int, wanted: tuple[str, ...] = VARS) -> dict[str, tuple[int, int | None]]:
+    """Byte ranges (start, inclusive end or None = to the end) of the `wanted` fields in the wgrib2 index."""
     lines = [ln.split(":") for ln in index_text.splitlines() if ln.strip()]
     out: dict[str, tuple[int, int | None]] = {}
     for i, parts in enumerate(lines):
@@ -110,11 +121,15 @@ def gefs_ranges(index_text: str, step: int) -> dict[str, tuple[int, int | None]]
             var = "t850"
         elif name == "APCP" and level == "surface" and parts[5] == f"{step - 6}-{step} hour acc fcst":
             var = "tp"
+        elif name == "HGT" and level == "0C isotherm":
+            var = HZERO
         else:
+            continue
+        if var not in wanted:
             continue
         end = int(lines[i + 1][1]) - 1 if i + 1 < len(lines) else None
         out[var] = (int(parts[1]), end)
-    missing = set(VARS) - set(out)
+    missing = set(wanted) - set(out)
     if missing:
         raise LookupError(f"GEFS +{step}h: mancano {sorted(missing)} nell'indice")
     return out
@@ -189,6 +204,38 @@ def _gfs_op_download(client: httpx.Client, run: datetime, rid: str, store: Store
         return 1, 0
 
     return _pool(step_job, src.steps)
+
+
+def _gefs_hzero_download(client: httpx.Client, run: datetime, rid: str, store: Store, src: Source) -> tuple[int, int]:
+    """Freezing level of the members (secondary GEFS files) and of the operational run."""
+    var = HZERO
+
+    def member_job(member: str) -> tuple[int, int]:
+        got = 0
+        for step in src.steps:
+            if store.has(src.store_id, rid, _var(var, member), step):
+                continue
+            try:
+                base = gfs_op_url(run, step) if member == OP else gefs_url(run, member, step, "b")
+                idx = _get(client, base + ".idx")
+                if idx.status_code in (403, 404):
+                    break  # not published yet
+                idx.raise_for_status()
+                a, b = gefs_ranges(idx.text, step, (var,))[var]
+                resp = _get(client, base, headers={"Range": f"bytes={a}-{'' if b is None else b}"})
+                resp.raise_for_status()
+                store.save(src.store_id, rid, _var(var, member), step, _field(resp.content, var, store))
+            except Exception as exc:  # noqa: BLE001
+                log.error("GEFS %s %s %s +%dh: %s", var, rid, member, step, exc)
+                return got, 1
+            got += 1
+        return got, 0
+
+    got = errors = 0
+    with ThreadPoolExecutor(max_workers=GEFS_WORKERS) as pool:
+        for g, e in pool.map(member_job, (OP,) + src.members):
+            got, errors = got + g, errors + e
+    return got, errors
 
 
 def _pool(job: Callable, steps) -> tuple[int, int]:
@@ -386,6 +433,7 @@ SOURCES: dict[str, Source] = {
         members=("c00",) + tuple(f"p{i:02d}" for i in range(1, 31)), steps=tuple(range(6, 385, 6)),
         info=ModelInfo(id="gefs", label="GEFS", resolution=0.5, cycles=(0, 6, 12, 18), delay_hours=6, max_step=384),
         control="c00", tp_cumulative=False, download=_gefs_download, op_download=_gfs_op_download,
+        hzero_download=_gefs_hzero_download,
     ),
     "ecmwf": Source(
         model="ecmwf", store_id="ecens", label="Ensemble ECMWF 0,25°",
@@ -407,6 +455,13 @@ _locks = {k: threading.Lock() for k in SOURCES}
 
 def is_complete(store: Store, src: Source, rid: str) -> bool:
     return all(set(src.steps) <= set(store.steps(src.store_id, rid, _var(v, m))) for v in VARS for m in src.members)
+
+
+def fields(store: Store, src: Source, rid: str) -> tuple[str, ...]:
+    """Fields the page can show: the freezing level only once every member has it over the whole range."""
+    ready = src.hzero_download and all(
+        set(src.steps) <= set(store.steps(src.store_id, rid, _var(HZERO, m))) for m in src.members)
+    return VARS + ((HZERO,) if ready else ())
 
 
 def latest_complete(store: Store, src: Source) -> str | None:
@@ -431,6 +486,9 @@ def update(model: str, store: Store | None = None, now: datetime | None = None) 
                 got, errors = src.download(client, run, rid, store, src)
                 if src.op_download:  # operational run of the same cycle (optional for completeness)
                     g, e = src.op_download(client, run, rid, store, src)
+                    got, errors = got + g, errors + e
+                if src.hzero_download and is_complete(store, src, rid):  # last: the run is already shown without it
+                    g, e = src.hzero_download(client, run, rid, store, src)
                     got, errors = got + g, errors + e
                 summary["downloaded"] += got
                 summary["errors"] += errors
@@ -476,7 +534,7 @@ def info(store: Store) -> dict:
         rid = latest_complete(store, src)
         if rid:
             out[model] = {"run": rid, "label": src.label, "members": list(src.members), "control": src.control,
-                          "steps": list(src.steps), "grid": _grid(store, src, rid),
+                          "fields": list(fields(store, src, rid)), "steps": list(src.steps), "grid": _grid(store, src, rid),
                           "op_grid": _op_grid(store, src, rid)}
     return out
 
@@ -490,7 +548,7 @@ def point_index(grid: dict, lat: float, lon: float) -> tuple[int, int]:
 def _cube(store: Store, src: Source, rid: str, rows=slice(None), cols=slice(None)) -> dict[str, np.ndarray]:
     """{field: array[members, steps, rows, columns]}, with precipitation already 6-hourly."""
     out = {}
-    for v in VARS:
+    for v in fields(store, src, rid):
         a = np.stack([np.stack([store.load(src.store_id, rid, _var(v, m), s)[0][rows, cols] for s in src.steps])
                       for m in src.members])
         if v == "tp" and src.tp_cumulative:
@@ -503,9 +561,11 @@ def _op_cube(store: Store, src: Source, rid: str) -> dict[str, tuple[np.ndarray,
     """Operational run: {field: (array[steps, rows, columns] on its own grid, grid)}, precipitation 6-hourly and NaN
     for the missing steps; None if it was not downloaded."""
     out = {}
-    for v in VARS:
+    for v in fields(store, src, rid):
         have = set(store.steps(src.store_id, rid, _var(v, OP)))
         if not have:
+            if v == HZERO:
+                continue
             return None
         grid, arrs = None, []
         for s in src.steps:
@@ -524,6 +584,13 @@ def _op_cube(store: Store, src: Source, rid: str) -> dict[str, tuple[np.ndarray,
     return out
 
 
+def _rounded(v: str, a: np.ndarray) -> list:
+    """Values for the page: whole metres for the freezing level, one decimal for the rest, None where missing."""
+    if v == HZERO:
+        return [None if x != x else int(x) for x in np.round(a.astype(np.float64)).tolist()]
+    return [None if x != x else x for x in np.round(a.astype(np.float64), DECIMALS).tolist()]
+
+
 def _op_at(op: dict | None, lat: float, lon: float) -> dict | None:
     """Operational run at the cell nearest to (lat, lon): {field: [values per step]}."""
     if not op:
@@ -531,19 +598,15 @@ def _op_at(op: dict | None, lat: float, lon: float) -> dict | None:
     out = {}
     for v, (a, g) in op.items():
         iy, ix = point_index(g, lat, lon)
-        vals = np.round(a[:, iy, ix].astype(np.float64), DECIMALS).tolist()
-        out[v] = [None if x != x else x for x in vals]
+        out[v] = _rounded(v, a[:, iy, ix])
     return out
 
 
 def _point(src: Source, cube: dict[str, np.ndarray], rid: str, lat: float, lon: float, iy: int, ix: int,
            op: dict | None = None) -> dict:
-    def series(v: str) -> list[list]:
-        a = np.round(cube[v][:, :, iy, ix].astype(np.float64), DECIMALS)
-        return [[None if x != x else x for x in row] for row in a.tolist()]
-
     return {"model": src.model, "run": rid, "lat": round(lat, 3), "lon": round(lon, 3), "members": list(src.members),
-            "control": src.control, "steps": list(src.steps), "t850": series("t850"), "tp": series("tp"),
+            "control": src.control, "steps": list(src.steps),
+            **{v: [_rounded(v, row) for row in a[:, :, iy, ix]] for v, a in cube.items()},
             "op": _op_at(op, lat, lon)}
 
 
