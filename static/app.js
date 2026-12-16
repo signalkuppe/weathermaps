@@ -9510,9 +9510,11 @@
         panels.length * (HEAD + GAP);
       const weight = (p) => (p.kind === "bar" ? 1.4 : 1);
       const total = panels.reduce((s, p) => s + weight(p), 0);
+      // on phones the panels were squashed to the minimum (78 px): taller, and the dialog scrolls
+      const minH = (p) => (W < 600 ? Math.round(115 * Math.sqrt(weight(p))) : PH);
       for (const p of panels)
         p.h = Math.max(
-          PH,
+          minH(p),
           Math.min(CHART_MAX_PH, Math.floor((free * weight(p)) / total)),
         );
     }
