@@ -1208,16 +1208,47 @@
               <button type="button" data-v="t850">T 850 hPa</button>
             </div>
             <!-- model comparison: all models, or only those of the ECMWF or GFS family (median recomputed) -->
-            <select
-              id="chart-family"
-              class="chart-family"
-              aria-label="Modelli a confronto"
-              hidden
-            >
-              <option value="">Tutti i modelli</option>
-              <option value="ecmwf">Base ECMWF</option>
-              <option value="gfs">Base GFS</option>
-            </select>
+            <div id="chart-pick" class="chart-pick" hidden>
+              <button
+                id="chart-family"
+                class="chart-family"
+                type="button"
+                aria-haspopup="dialog"
+                aria-expanded="false"
+                aria-controls="chart-models"
+              >
+                Tutti i modelli
+              </button>
+              <!-- the menu: the ready-made groups and, below, one tick per model (its colour in the chart) -->
+              <div
+                id="chart-models"
+                class="chart-models"
+                role="dialog"
+                aria-label="Modelli a confronto"
+                hidden
+              >
+                <div id="chart-groups" class="cf-groups" role="group" aria-label="Gruppi di modelli">
+                  <button type="button" data-f="">
+                    <!-- Lucide "layers" (ISC), as for the median in the model menu -->
+                    <span class="opt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg></span>Tutti i modelli
+                  </button>
+                  <button type="button" data-f="ecmwf">
+                    <span class="opt-icon flag" aria-hidden="true"><span class="fi fi-eu"></span></span>Base ECMWF
+                  </button>
+                  <button type="button" data-f="gfs">
+                    <span class="opt-icon flag" aria-hidden="true"><span class="fi fi-us"></span></span>Base GFS
+                  </button>
+                  <button type="button" data-f="lam" title="Modelli ad area limitata: tutti tranne quelli globali">
+                    <!-- Lucide "grid-3x3" (ISC): the finer mesh of these models -->
+                    <span class="opt-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/></svg></span>Solo LAM
+                  </button>
+                </div>
+                <div class="cf-title">
+                  Singoli modelli <span id="chart-count"></span>
+                </div>
+                <div id="chart-checks" class="cf-checks" role="group" aria-label="Singoli modelli"></div>
+              </div>
+            </div>
             <!-- sounding: launch choice (instead of the model) -->
             <select
               id="chart-sounding"
