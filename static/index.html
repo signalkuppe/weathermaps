@@ -1217,7 +1217,17 @@
               <option value="">Tutti i modelli</option>
               <option value="ecmwf">Base ECMWF</option>
               <option value="gfs">Base GFS</option>
+              <!-- shown when the ticked models below are none of the three groups -->
+              <option value="custom" hidden>Personalizzata</option>
             </select>
+            <!-- model comparison: one tick per model (its colour in the chart), a choice of your own -->
+            <div
+              id="chart-models"
+              class="chart-models"
+              role="group"
+              aria-label="Modelli mostrati"
+              hidden
+            ></div>
             <!-- sounding: launch choice (instead of the model) -->
             <select
               id="chart-sounding"

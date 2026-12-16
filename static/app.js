@@ -6882,6 +6882,7 @@
     warn: $("chart-warn"),
     multi: $("chart-multi"),
     family: $("chart-family"),
+    models: $("chart-models"),
     sounding: $("chart-sounding"),
     model: $("chart-model"),
     close: $("chart-close"),
@@ -7065,6 +7066,9 @@
     if (chartContext.multi && chartContext.family)
       params.set("chartFam", chartContext.family);
     else params.delete("chartFam");
+    if (chartContext.multi && chartContext.models)
+      params.set("chartMods", chartContext.models.join(","));
+    else params.delete("chartMods");
     if (chartContext.sounding)
       params.set(
         "chartSnd",
@@ -7133,6 +7137,12 @@
         family: ["ecmwf", "gfs"].includes(params.get("chartFam"))
           ? params.get("chartFam")
           : null,
+        models: params.has("chartMods")
+          ? params
+              .get("chartMods")
+              .split(",")
+              .filter((id) => meta.models.some((m) => m.id === id))
+          : null,
       },
     );
   }
@@ -7150,6 +7160,7 @@
       ensemble = false, // GFS ensemble spaghetti (synoptic chart) instead of the meteogram
       multi = null, // "tp" (accumulated) or "t850": all models and the median compared
       family = null, // with multi: only the ECMWF ("ecmwf") or GFS ("gfs") family, see modelFamily
+      models = null, // with multi: the models ticked one by one (ids), instead of all or a family
     } = {},
   ) {
     chartUi.title.textContent = p.name;
@@ -7157,6 +7168,7 @@
     chartUi.model.hidden = !!multi;
     chartUi.multi.hidden = !multi;
     chartUi.family.hidden = !multi;
+    chartUi.models.hidden = !multi;
     chartUi.sounding.hidden = true;
     chartUi.dialog.classList.remove("side-panel"); // the model charts full screen
     if (multi) {
@@ -7166,7 +7178,7 @@
         (model === state.model
           ? state.run
           : (runs[model] || []).find((x) => !x.incoming)?.run);
-      chartContext = { place: p, model, run: ref, from, until, multi, family };
+      chartContext = { place: p, model, run: ref, from, until, multi, family, models };
       writeChartHash(pushHistory && !chartUi.dialog.open);
       if (!chartUi.dialog.open) chartUi.dialog.showModal();
       chartUi.dialog.focus();
@@ -7359,8 +7371,29 @@
     }
   }
   chartUi.family.addEventListener("change", () => {
-    if (!chartContext?.multi) return;
+    if (!chartContext?.multi || chartUi.family.value === "custom") return;
     chartContext.family = chartUi.family.value || null;
+    chartContext.models = null;
+    loadMulti();
+  });
+  // a tick: the ticked models; if they are exactly all or one family, back to that choice in the menu
+  chartUi.models.addEventListener("change", () => {
+    if (!chartContext?.multi) return;
+    const ids = [...chartUi.models.querySelectorAll("input:checked")].map(
+      (i) => i.value,
+    );
+    const all = multiCandidates(chartContext.multi).map((m) => m.id);
+    const same = (list) =>
+      list.length === ids.length && list.every((id) => ids.includes(id));
+    const fam = ["ecmwf", "gfs"].find((f) =>
+      same(
+        meta.models
+          .filter((m) => modelFamily(m) === f && all.includes(m.id))
+          .map((m) => m.id),
+      ),
+    );
+    chartContext.family = fam || null;
+    chartContext.models = fam || same(all) ? null : ids;
     loadMulti();
   });
   chartUi.multi.addEventListener("click", (e) => {
@@ -8216,6 +8249,32 @@
     }
     return out;
   }
+  /** Models that can go in the comparison of `v`: those with a complete run that has the field (not the median). */
+  function multiCandidates(v) {
+    return meta.models.filter(
+      (m) =>
+        m.id !== "mean" &&
+        (runs[m.id] || []).some((x) => !x.incoming && x.variables?.[v]),
+    );
+  }
+  /** The ticks under the menu: one per model, in its line colour, ticked if it is in the chart. */
+  function fillMultiChecks(v, shown) {
+    const on = new Set(shown.map((m) => m.id));
+    chartUi.models.replaceChildren(
+      ...multiCandidates(v).map((m) => {
+        const label = document.createElement("label");
+        label.className = "mm-check";
+        label.title = m.label || m.id;
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = m.id;
+        input.checked = on.has(m.id);
+        label.style.setProperty("--c", MULTI_COLORS[m.id] || "#adb5bd");
+        label.append(input, shortLabel(m.id));
+        return label;
+      }),
+    );
+  }
   /** Comparison header: "Modelli a confronto · what · period". On phones only the period: field and family are
    *  already written in the controls next to it (see .cd-long in style.css). */
   function multiDetails(what, period = "") {
@@ -8227,12 +8286,25 @@
     const request = chartContext;
     const v = request.multi;
     const family = request.family || null;
+    const picked = request.models || null; // ticked one by one
     for (const b of chartUi.multi.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.v === v));
-    chartUi.family.value = family || "";
+    chartUi.family.value = picked ? "custom" : family || "";
+    chartUi.family.querySelector('[value="custom"]').hidden = !picked;
+    // all models and the published median, a family, or the ticked ones: the median of the last two is computed here
+    const models = picked
+      ? meta.models.filter((m) => m.id !== "mean" && picked.includes(m.id))
+      : family
+        ? meta.models.filter((m) => modelFamily(m) === family)
+        : meta.models;
+    fillMultiChecks(v, models);
     const what =
       (v === "t850" ? "temperatura a 850 hPa" : "precipitazione cumulata") +
-      (family ? ` · base ${family === "ecmwf" ? "ECMWF" : "GFS"}` : "");
+      (picked
+        ? ` · ${models.length} ${models.length === 1 ? "modello" : "modelli"}`
+        : family
+          ? ` · base ${family === "ecmwf" ? "ECMWF" : "GFS"}`
+          : "");
     multiDetails(what);
     chartUi.warn.hidden = true;
     chartUi.body.innerHTML =
@@ -8241,10 +8313,11 @@
     chartPin = null;
     writeChartHash();
     const { lat, lon } = request.place;
-    // all models and the published median, or one family only: its median is computed here (see familyMedian)
-    const models = family
-      ? meta.models.filter((m) => modelFamily(m) === family)
-      : meta.models;
+    if (!models.length) {
+      chartUi.body.innerHTML =
+        '<div class="chart-empty">Spunta almeno un modello.</div>';
+      return;
+    }
     const got = await Promise.all(
       models.map(async (m) => {
         const r = (runs[m.id] || []).find(
@@ -8341,7 +8414,7 @@
         };
       })
       .filter((l) => l.pts.length > 1);
-    if (family) {
+    if (family || picked) {
       const med = familyMedian(lines);
       if (med.length > 1)
         lines.push({ id: "mean", label: "Mediana", mean: true, color: null, pts: med, run: lines[0]?.run });
@@ -8606,6 +8679,7 @@
     chartUi.model.hidden = true;
     chartUi.multi.hidden = true;
     chartUi.family.hidden = true;
+    chartUi.models.hidden = true;
     chartUi.sounding.hidden = true;
     chartContext = {
       place: { name: st.name, lat: st.lat, lon: st.lon },

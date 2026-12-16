@@ -4542,6 +4542,43 @@ body.share-nopoints .leaflet-marker-icon.pt {
   height: calc(1.4em + 10px);
 }
 
+/* model comparison: one tick per model, on its own row under the menu; the box takes the line colour */
+.chart-models {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.mm-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.mm-check:has(input:checked) {
+  color: var(--fg);
+  border-color: color-mix(in srgb, var(--c) 55%, var(--line));
+}
+.mm-check input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--c);
+  cursor: pointer;
+}
+.mm-check:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 /* soundings mode (Extra layers): the model layers, places and top bar go away; map and stations
    remain (back to the model with Extra layers → Off) */
 body.snd-mode .wm-overlay,
