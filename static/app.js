@@ -9683,7 +9683,7 @@
         );
         // labels over everything (grid and curves), with a white halo: pushed at the end of the panel
         p.groundLabels = [
-          `<text class="ch-tick" x="${L + 4}" y="${(gy - 10).toFixed(1)}" fill="#495057" stroke="#fff" stroke-width="3" paint-order="stroke">suolo del modello ${fmt(p.ground, 0)} m</text>`,
+          `<text x="${L + 3}" y="${(gy - 3).toFixed(1)}" font-family="system-ui,sans-serif" font-size="8" fill="#868e96">suolo del modello ${fmt(p.ground, 0)} m</text>`,
         ];
       }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
