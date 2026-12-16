@@ -6920,7 +6920,7 @@
     const b = chartUi.body;
     b.classList.toggle(
       "more-below",
-      b.scrollHeight - b.clientHeight - b.scrollTop > 4,
+      b.scrollHeight - b.clientHeight - b.scrollTop > 24, // a few px left (desktop) are not worth hiding the days
     );
   };
   chartUi.body.addEventListener("scroll", chartFade, { passive: true });
