@@ -9686,10 +9686,11 @@
       };
       const drawLimit = (raw, color) => drawLine(raw, color, true);
       if (p.ground != null && p.kind === "line")
-        // model terrain: the axis starts there, with an ordinary grid line and its height as the first number. The
+        // model terrain: the axis starts there, its height is the first number. The
         // model smooths the relief (Grigna 2410 m, model cell about 1800 m): the levels are relative to its ground
+        // (the bottom edge of the panel is already a line): only its height, at the right of the title line
         svg.push(
-          `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(p.ground)}" y2="${Y(p.ground)}"/>`,
+          `<text class="ch-tick" x="${L + pw}" y="${top - 20}" text-anchor="end">suolo del modello ${fmt(p.ground, 0)} m</text>`,
         );
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
