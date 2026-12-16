@@ -4533,50 +4533,160 @@ body.share-nopoints .leaflet-marker-icon.pt {
 .chart-sounding {
   max-width: 14em;
 }
+/* model comparison: the button looks like the other selects, its menu has the groups and one tick per model */
+.chart-pick {
+  position: relative;
+}
 .chart-family {
-  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   margin: 0;
+  padding: 4px 6px 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
   font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
   /* as tall as the buttons next to it: 1.4 line + 4px padding top and bottom + 1px borders */
   box-sizing: border-box;
   height: calc(1.4em + 10px);
 }
-
-/* model comparison: one tick per model, on its own row under the menu; the box takes the line colour */
-.chart-models {
-  flex: 1 0 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 6px;
+.chart-family::after {
+  content: "";
+  flex: none;
+  width: 14px;
+  height: 14px;
+  background: var(--muted);
+  -webkit-mask: var(--chevron-down) center / contain no-repeat;
+  mask: var(--chevron-down) center / contain no-repeat;
+  transition: rotate 0.15s;
 }
-.mm-check {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px 2px 5px;
+.chart-family[aria-expanded="true"] {
+  border-color: var(--accent);
+}
+.chart-family[aria-expanded="true"]::after {
+  rotate: 180deg;
+}
+.chart-models {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 20; /* above the chart and its tooltip */
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 24px));
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  white-space: nowrap;
-  cursor: pointer;
+  border-radius: 10px;
+  background: var(--panel-solid);
+  color: var(--fg);
+  font-size: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   user-select: none;
   -webkit-user-select: none;
 }
-.mm-check:has(input:checked) {
-  color: var(--fg);
-  border-color: color-mix(in srgb, var(--c) 55%, var(--line));
-}
-.mm-check input {
-  margin: 0;
-  width: 14px;
-  height: 14px;
-  accent-color: var(--c);
+.cf-groups button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   cursor: pointer;
 }
-.mm-check:has(input:focus-visible) {
+.cf-groups button[aria-pressed="true"] {
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+.cf-groups button[aria-pressed="true"]::after {
+  content: "✓";
+  margin-left: auto;
+}
+.cf-title {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 8px 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.cf-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.cf-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+.cf-check span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cf-check:has(input:checked) {
+  color: var(--fg);
+}
+/* the box: outlined in the line colour, filled when ticked */
+.cf-check input {
+  appearance: none;
+  -webkit-appearance: none;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  border: 2px solid color-mix(in srgb, var(--c) 60%, var(--line));
+  border-radius: 5px;
+  background: none;
+  cursor: pointer;
+}
+.cf-check input:checked {
+  border-color: var(--c);
+  background: var(--c);
+}
+.cf-check input:checked::after {
+  content: "";
+  width: 4px;
+  height: 8px;
+  margin-top: -2px;
+  border: solid #12151b;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+.cf-check input:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .cf-groups button:not([aria-pressed="true"]):hover,
+  .cf-check:hover {
+    background: rgba(127, 127, 127, 0.14);
+  }
+}
+@media (pointer: coarse) {
+  .cf-groups button,
+  .cf-check {
+    padding-block: 10px;
+  }
 }
 
 /* soundings mode (Extra layers): the model layers, places and top bar go away; map and stations

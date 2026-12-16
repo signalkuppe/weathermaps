@@ -1644,6 +1644,7 @@
       "chartEns",
       "chartMulti",
       "chartFam",
+      "chartMods",
       "chartSnd",
     ])
       if (previous.has(key)) p.set(key, previous.get(key));
@@ -6881,8 +6882,12 @@
     details: $("chart-details"),
     warn: $("chart-warn"),
     multi: $("chart-multi"),
+    pick: $("chart-pick"), // model comparison: the button and its menu
     family: $("chart-family"),
     models: $("chart-models"),
+    groups: $("chart-groups"),
+    checks: $("chart-checks"),
+    count: $("chart-count"),
     sounding: $("chart-sounding"),
     model: $("chart-model"),
     close: $("chart-close"),
@@ -7167,8 +7172,8 @@
     // model comparison: no model choice, in its place Precipitazione / T 850 hPa
     chartUi.model.hidden = !!multi;
     chartUi.multi.hidden = !multi;
-    chartUi.family.hidden = !multi;
-    chartUi.models.hidden = !multi;
+    chartUi.pick.hidden = !multi;
+    openMultiMenu(false);
     chartUi.sounding.hidden = true;
     chartUi.dialog.classList.remove("side-panel"); // the model charts full screen
     if (multi) {
@@ -7370,16 +7375,54 @@
       chartUi.body.replaceChildren(message);
     }
   }
-  chartUi.family.addEventListener("change", () => {
-    if (!chartContext?.multi || chartUi.family.value === "custom") return;
-    chartContext.family = chartUi.family.value || null;
-    chartContext.models = null;
-    loadMulti();
+  /** Opens or closes the menu of the compared models: below its button, moved left when it would leave the screen. */
+  function openMultiMenu(open) {
+    const menu = chartUi.models;
+    menu.hidden = !open;
+    chartUi.family.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    const width = chartUi.dialog.clientWidth;
+    const at = chartUi.pick.getBoundingClientRect();
+    menu.style.left = `${Math.min(0, width - 12 - menu.offsetWidth - at.left)}px`;
+    menu.style.maxHeight = `${Math.max(160, chartUi.dialog.clientHeight - at.bottom - 16)}px`;
+  }
+  chartUi.family.addEventListener("click", () =>
+    openMultiMenu(chartUi.models.hidden),
+  );
+  // a press outside closes the menu; Esc closes only the menu, not the chart (capture: before the pinned time's Esc)
+  chartUi.dialog.addEventListener("pointerdown", (e) => {
+    if (!chartUi.models.hidden && !chartUi.pick.contains(e.target))
+      openMultiMenu(false);
   });
-  // a tick: the ticked models; if they are exactly all or one family, back to that choice in the menu
-  chartUi.models.addEventListener("change", () => {
+  chartUi.dialog.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || chartUi.models.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openMultiMenu(false);
+      chartUi.family.focus();
+    },
+    true,
+  );
+  window.addEventListener("resize", () => {
+    if (!chartUi.models.hidden) openMultiMenu(true);
+  });
+  // a ready-made group: the choice is complete, the menu closes
+  chartUi.groups.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]");
+    if (!b || !chartContext?.multi) return;
+    chartContext.family = b.dataset.f || null;
+    chartContext.models = null;
+    openMultiMenu(false);
+    chartUi.family.focus();
+    loadMulti({ keep: true });
+  });
+  // a tick: the ticked models; if they are exactly all or one family, back to that choice in the menu.
+  // The menu stays open, to tick several in a row
+  chartUi.checks.addEventListener("change", () => {
     if (!chartContext?.multi) return;
-    const ids = [...chartUi.models.querySelectorAll("input:checked")].map(
+    const ids = [...chartUi.checks.querySelectorAll("input:checked")].map(
       (i) => i.value,
     );
     const all = multiCandidates(chartContext.multi).map((m) => m.id);
@@ -7394,7 +7437,7 @@
     );
     chartContext.family = fam || null;
     chartContext.models = fam || same(all) ? null : ids;
-    loadMulti();
+    loadMulti({ keep: true });
   });
   chartUi.multi.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]");
@@ -7444,6 +7487,7 @@
         "chartEns",
         "chartMulti",
         "chartFam",
+        "chartMods",
         "chartSnd",
       ])
         params.delete(key);
@@ -8257,20 +8301,39 @@
         (runs[m.id] || []).some((x) => !x.incoming && x.variables?.[v]),
     );
   }
-  /** The ticks under the menu: one per model, in its line colour, ticked if it is in the chart. */
-  function fillMultiChecks(v, shown) {
+  /** The menu of the compared models: the group in use and one tick per model, in its line colour. */
+  function fillMultiMenu(v, shown, family, picked) {
     const on = new Set(shown.map((m) => m.id));
-    chartUi.models.replaceChildren(
-      ...multiCandidates(v).map((m) => {
+    const all = multiCandidates(v);
+    const n = all.filter((m) => on.has(m.id)).length;
+    const group = picked ? null : family || "";
+    for (const b of chartUi.groups.querySelectorAll("button"))
+      b.setAttribute("aria-pressed", String(b.dataset.f === group));
+    chartUi.family.firstElementChild.textContent = picked
+      ? n === 1
+        ? "1 modello"
+        : `${n} modelli`
+      : chartUi.groups.querySelector(`[data-f="${group}"]`).textContent;
+    chartUi.count.textContent = `${n} di ${all.length}`;
+    // same models as before: only the ticks change, so the keyboard focus stays where it is
+    const inputs = [...chartUi.checks.querySelectorAll("input")];
+    if (inputs.map((i) => i.value).join() === all.map((m) => m.id).join()) {
+      for (const i of inputs) i.checked = on.has(i.value);
+      return;
+    }
+    chartUi.checks.replaceChildren(
+      ...all.map((m) => {
         const label = document.createElement("label");
-        label.className = "mm-check";
+        label.className = "cf-check";
         label.title = m.label || m.id;
         const input = document.createElement("input");
         input.type = "checkbox";
         input.value = m.id;
         input.checked = on.has(m.id);
         label.style.setProperty("--c", MULTI_COLORS[m.id] || "#adb5bd");
-        label.append(input, shortLabel(m.id));
+        const name = document.createElement("span");
+        name.textContent = shortLabel(m.id);
+        label.append(input, name);
         return label;
       }),
     );
@@ -8282,22 +8345,23 @@
     chartUi.details.innerHTML =
       `<span class="cd-long">Modelli a confronto · ${what}${period ? " · " : ""}</span>${period}`;
   }
-  async function loadMulti() {
+  let multiLoad = 0; // latest load: with several ticks in a row only the last one draws
+  /** `keep`: the chart on screen stays until the new one is ready (change of models, no flash at every tick). */
+  async function loadMulti({ keep = false } = {}) {
     const request = chartContext;
+    const load = ++multiLoad;
     const v = request.multi;
     const family = request.family || null;
     const picked = request.models || null; // ticked one by one
     for (const b of chartUi.multi.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.v === v));
-    chartUi.family.value = picked ? "custom" : family || "";
-    chartUi.family.querySelector('[value="custom"]').hidden = !picked;
     // all models and the published median, a family, or the ticked ones: the median of the last two is computed here
     const models = picked
       ? meta.models.filter((m) => m.id !== "mean" && picked.includes(m.id))
       : family
         ? meta.models.filter((m) => modelFamily(m) === family)
         : meta.models;
-    fillMultiChecks(v, models);
+    fillMultiMenu(v, models, family, picked);
     const what =
       (v === "t850" ? "temperatura a 850 hPa" : "precipitazione cumulata") +
       (picked
@@ -8307,13 +8371,17 @@
           : "");
     multiDetails(what);
     chartUi.warn.hidden = true;
-    chartUi.body.innerHTML =
-      '<div class="chart-empty">Carico il grafico…</div>';
-    chartData = null;
+    if (keep && chartData) clearChartPin();
+    else {
+      chartUi.body.innerHTML =
+        '<div class="chart-empty">Carico il grafico…</div>';
+      chartData = null;
+    }
     chartPin = null;
     writeChartHash();
     const { lat, lon } = request.place;
     if (!models.length) {
+      chartData = null;
       chartUi.body.innerHTML =
         '<div class="chart-empty">Spunta almeno un modello.</div>';
       return;
@@ -8332,9 +8400,11 @@
         }
       }),
     );
-    if (chartContext !== request || !chartUi.dialog.open) return;
+    if (chartContext !== request || load !== multiLoad || !chartUi.dialog.open)
+      return;
     const ok = got.filter(Boolean);
     if (!ok.length) {
+      chartData = null;
       chartUi.body.innerHTML =
         '<div class="chart-empty">Nessun modello ha dati in questo punto.</div>';
       return;
@@ -8678,8 +8748,8 @@
     chartUi.title.textContent = st.name;
     chartUi.model.hidden = true;
     chartUi.multi.hidden = true;
-    chartUi.family.hidden = true;
-    chartUi.models.hidden = true;
+    chartUi.pick.hidden = true;
+    openMultiMenu(false);
     chartUi.sounding.hidden = true;
     chartContext = {
       place: { name: st.name, lat: st.lat, lon: st.lon },
