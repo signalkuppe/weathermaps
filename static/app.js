@@ -9689,9 +9689,15 @@
         // model terrain: the axis starts there, its height is the first number. The
         // model smooths the relief (Grigna 2410 m, model cell about 1800 m): the levels are relative to its ground
         // (the bottom edge of the panel is already a line): only its height, at the right of the title line
-        svg.push(
-          `<text class="ch-tick" x="${L + pw}" y="${top - 20}" text-anchor="end">suolo del modello ${fmt(p.ground, 0)} m</text>`,
-        );
+        {
+          // long text if it fits after the title (widths estimated as for the notices), "suolo 1788 m" on phones
+          const titleW = Math.ceil(p.title.length * 7.3 + (p.unit.length + 3) * 6.3) + 12,
+            long = `suolo del modello ${fmt(p.ground, 0)} m`,
+            text = titleW + long.length * 6.4 <= L + pw ? long : `suolo ${fmt(p.ground, 0)} m`;
+          svg.push(
+            `<text class="ch-tick" x="${L + pw}" y="${top - 20}" text-anchor="end">${text}</text>`,
+          );
+        }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
         `<text class="ch-title" x="0" y="${top - 20}">${p.title}<tspan class="ch-note" dx="4">(${p.unit})${p.note ? " · " + p.note : ""}</tspan></text>`,
