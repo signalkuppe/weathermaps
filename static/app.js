@@ -9624,6 +9624,9 @@
             ? null
             : Y(p.ground) - (isLimit || p.dashed ? 2.5 : 5)
           : Y(p.ground == null ? v : Math.max(v, p.ground));
+      // both levels below the ground: the two pinned dots side by side, left and right of the time line
+      p.pinDx = (d) =>
+        p.snowLimit && p.ground != null && d && d.y == null && d.y2 == null ? 4 : 0;
       p.top = top;
       p.bot = bot;
       const pd = pin != null ? valueAt(p, pin) : null;
@@ -9812,11 +9815,11 @@
         const py = pd ? p.pinY(pd.y, false) : null,
           py2 = pd && p.snowLimit ? p.pinY(pd.y2, true) : null;
         if (py != null)
-          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color}"/>`;
+          p.pinDot = `<circle class="ch-pin-dot" cx="${(X(pin) - p.pinDx(pd)).toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color}"/>`;
         if (py2 != null)
           p.pinDot =
             (p.pinDot || "") +
-            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${py2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
+            `<circle class="ch-pin-dot" cx="${(X(pin) + p.pinDx(pd)).toFixed(1)}" cy="${py2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
       }
       if (p.arrows) {
         // arrows pointing where the wind goes, one every ~22 px
@@ -9992,10 +9995,10 @@
             y2 = d && p.snowLimit ? p.pinY(d.y2, true) : null;
           return (
             (y != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.color}"/>`
+              ? `<circle class="ch-pin-dot" cx="${(X(chartPin) - p.pinDx(d)).toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.color}"/>`
               : "") +
             (y2 != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
+              ? `<circle class="ch-pin-dot" cx="${(X(chartPin) + p.pinDx(d)).toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
               : "")
           );
         })
