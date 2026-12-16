@@ -3,6 +3,13 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.1.0
+
+- Multimodel: un menu unico per scegliere i modelli, con i gruppi (Tutti i modelli, Base ECMWF, Base GFS e il nuovo Solo LAM, cioè tutti i modelli non globali) e una spunta per ogni modello nel colore della sua linea. La mediana è ricalcolata sui modelli scelti.
+- Multimodel: l'ultima scelta dei modelli resta memorizzata sul dispositivo e viene inclusa nel link quando condividi il grafico.
+- Multimodel si apre anche da un punto qualsiasi della mappa, non solo dalle località.
+- Multimodel: nella legenda i nomi lunghi non si sovrappongono più alla voce accanto, e c'è più spazio sotto il grafico.
+
 ## v1.0.2
 
 - Condivisione: il pulsante per scaricare l'immagine non dà più errore se la mappa si stava ancora muovendo; se l'immagine non è pronta compare un avviso invece di non succedere nulla.
