@@ -172,10 +172,15 @@ def _build(store: Store) -> dict:
         # like fetcher.steps_for (not imported: fetcher imports this module): the shared steps, and for the fields
         # with their own steps (synoptic chart) the long ones too, to the end of the run
         own = [x for x in STEPS if x <= MODEL.max_step]
-        for s in own + [x for x in (var.steps or []) if own[-1] < x <= MODEL.run_end]:
+        constant = var.extra.get("constant", False)  # time-invariant (terrain): one step, from each member's own
+        for s in var.steps if constant else own + [x for x in (var.steps or []) if own[-1] < x <= MODEL.run_end]:
             vals, used = [], []
             for m in chosen:
-                if var.kind == "accum":
+                if constant:
+                    if have[m]:
+                        vals.append(member(m, min(have[m])))
+                        used.append(m)
+                elif var.kind == "accum":
                     a, b = offset[m] + last, offset[m] + s
                     if has(m, b) and (a == 0 or has(m, a)):
                         vals.append(np.maximum(member(m, b) - member(m, a), 0))

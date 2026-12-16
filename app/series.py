@@ -28,11 +28,12 @@ from .store import Store
 
 # meteogram fields and the factor to store them as integers (value = integer / factor)
 # sf: snow (cm), colours the precipitation bars; snowlmt: snowfall limit (ICON models), in the freezing-level panel
-SCALE = {"tp": 10, "sf": 10, "t850": 10, "hzero": 0.1, "snowlmt": 0.1, "u10": 1, "v10": 1}
+# orog: model terrain (one step), the ground band of the freezing-level panel
+SCALE = {"tp": 10, "sf": 10, "t850": 10, "hzero": 0.1, "snowlmt": 0.1, "orog": 1, "u10": 1, "v10": 1}
 GRID_KEYS = ("lat0", "lon0", "dlat", "dlon", "ny", "nx")
 # in the map cell; the others on the regular grid. The snowfall limit too: in the valleys a cell a few km away gave
 # a value hundreds of metres different from the map, or none
-NATIVE = ("tp", "sf", "snowlmt")
+NATIVE = ("tp", "sf", "snowlmt", "orog")
 DSTEP = 0.1  # regular grid of the global models (GFS, ECMWF IFS and AIFS; the 0.1° too): interpolated
 FINE_DSTEP = 0.05  # high resolution: nearest cell (mountain peaks are kept)
 COARSE = {"gfs", "ecmwf", "ecmwf-hres", "aifs"}

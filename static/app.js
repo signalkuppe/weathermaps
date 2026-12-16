@@ -9318,8 +9318,14 @@
     // there, faint where it is dry (the model gives a snowfall limit even with clear skies). The model gives no value
     // where the level is below the ground (the whole column below 0 °C, or snow down to the ground, e.g. on high
     // peaks); if it is below the ground for the whole series there is nothing to draw
-    const hasZero = V.hzero?.values.some((x) => x != null),
-      hasSnowLimit = V.snowlmt?.values.some((x) => x != null);
+    // ground: height of the model terrain at the point (orog, one value per run). With it the levels below the
+    // ground rest on a brown band instead of breaking the line, and the panel is drawn even when they are always below
+    const ground = series.vars.orog?.values.find((x) => x != null) ?? null;
+    const hasZero =
+        V.hzero?.values.some((x) => x != null) || (!!V.hzero && ground != null),
+      hasSnowLimit =
+        V.snowlmt?.values.some((x) => x != null) ||
+        (!!V.snowlmt && ground != null);
     if (hasZero || hasSnowLimit) {
       const main = hasZero ? V.hzero : V.snowlmt;
       const limitAt = new Map(
@@ -9356,13 +9362,24 @@
         };
       });
       const limit = hasZero ? data.map((d) => ({ x: d.x, y: d.y2 })) : data;
+      // ground band only where it matters: some level missing (below the ground) or within 500 m of it; in the plains
+      // (Milano: ground 130 m, levels above 1300 m) it would only squash the lines
+      const levels = data.flatMap((d) => [d.y, d.y2]).filter((y) => y != null);
+      const shownGround =
+        ground != null &&
+        (data.some((d) => d.y == null || d.y2 === null) ||
+          Math.min(...levels) - ground < 500)
+          ? ground
+          : null;
       // mostly missing: say why, otherwise a few dots look like broken data
       const missing = data.filter((d) => d.y == null).length;
       const lastValue = data.findLastIndex((d) => d.y != null);
       const limitGaps =
         hasZero && V.snowlmt && data.some((d) => d.y != null && d.y2 == null);
       // [long, short, shortest]: the first that fits next to the title (phones)
-      const info = !hasZero
+      const info = shownGround != null
+        ? undefined // the band shows it: the line rests on the ground
+        : !hasZero
         ? missing * 2 < data.length
           ? undefined
           : ["a tratti non disponibile", "a tratti assente", "a tratti"]
@@ -9384,6 +9401,7 @@
         unit: "m",
         kind: "line",
         color: hasZero ? "#0b7285" : SNOW_BAR,
+        ground: shownGround,
         dashed: !hasZero, // ICON-2I RUC: only the snowfall limit, drawn like in the other models
         data,
         info,
@@ -9510,6 +9528,7 @@
     for (const p of panels) {
       const vals = p.data
         .flatMap((d) => [d.y, d.y2])
+        .concat(p.ground != null ? [p.ground, p.ground - 100] : []) // some room below the ground
         .filter((y) => y != null);
       let lo = p.kind === "bar" ? 0 : Math.min(...vals),
         hi = Math.max(p.min ?? -Infinity, ...vals);
@@ -9585,8 +9604,21 @@
       p.bot = bot;
       const pd = pin != null ? valueAt(p, pin) : null;
       // snowfall limit: solid where the step ending there has precipitation (p.wetAt), dashed and faint where it is dry
-      const drawLimit = (data, color) => {
-        const runs = []; // [wet, path]
+      // levels below the ground (no value from the model) rest on the ground band, if the terrain is known; values
+      // already a little below it (the model stops giving them about at the ground) are drawn on it too
+      const atGround = (data) =>
+        p.ground == null
+          ? data
+          : data.map((d) => ({
+              ...d,
+              y: d.y == null ? p.ground : Math.max(d.y, p.ground),
+              under: d.y == null,
+            }));
+      // line of the freezing-level panel by segments: along the ground (missing value) thin and dotted; the snowfall
+      // limit (limit = true) solid where the step ending there has precipitation (p.wetAt), dashed and faint where dry
+      const drawLine = (raw, color, limit) => {
+        const data = atGround(raw);
+        const runs = []; // [style, path, last index]
         data.forEach((d, j) => {
           const prev = data[j - 1];
           if (d.y == null) return;
@@ -9598,22 +9630,43 @@
               );
             return;
           }
-          const w = p.wetAt(d, j, data);
+          const style =
+            d.under || prev.under
+              ? "ground"
+              : !limit || p.wetAt(d, j, data)
+                ? "solid"
+                : "dry";
           const seg = `L${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
           const last = runs[runs.length - 1];
-          if (last && last[0] === w && last[2] === j - 1) {
+          if (last && last[0] === style && last[2] === j - 1) {
             last[1] += seg;
             last[2] = j;
           } else
-            runs.push([w, `M${X(prev.x).toFixed(1)},${Y(prev.y).toFixed(1)}${seg}`, j]);
+            runs.push([style, `M${X(prev.x).toFixed(1)},${Y(prev.y).toFixed(1)}${seg}`, j]);
         });
-        for (const [w, path] of runs)
+        const attrs = {
+          solid: 'stroke-width="2" stroke-linecap="round"',
+          dry: 'stroke-opacity="0.6" stroke-width="1.5" stroke-dasharray="4 3"',
+          ground: 'stroke-opacity="0.8" stroke-width="1.5" stroke-dasharray="0.5 3.5" stroke-linecap="round"',
+        };
+        for (const [style, path] of runs)
           svg.push(
-            w
-              ? `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
-              : `<path d="${path}" fill="none" stroke="${color}" stroke-opacity="0.6" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round"/>`,
+            `<path d="${path}" fill="none" stroke="${color}" ${attrs[style]} stroke-linejoin="round"/>`,
           );
       };
+      const drawLimit = (raw, color) => drawLine(raw, color, true);
+      if (p.ground != null && p.kind === "line") {
+        // ground band: from the model terrain down to the bottom of the panel, with its height
+        const gy = Y(p.ground);
+        svg.push(
+          `<rect x="${L}" y="${gy.toFixed(1)}" width="${pw}" height="${Math.max(0, bot - gy).toFixed(1)}" fill="#b08d57" fill-opacity="0.22"/>`,
+          `<line x1="${L}" x2="${L + pw}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#8a6a3a" stroke-opacity="0.7" stroke-width="1"/>`,
+        );
+        if (bot - gy >= 11)
+          svg.push(
+            `<text class="ch-tick" x="${L + 4}" y="${(bot - 3).toFixed(1)}" fill="#6b5130">suolo ${fmt(p.ground, 0)} m</text>`,
+          );
+      }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
         `<text class="ch-title" x="0" y="${top - 20}">${p.title}<tspan class="ch-note" dx="4">(${p.unit})${p.note ? " · " + p.note : ""}</tspan></text>`,
@@ -9702,35 +9755,40 @@
       } else if (p.dashed) {
         // only the snowfall limit (ICON-2I RUC): drawn like the second line of the other models
         drawLimit(p.data, p.color, p);
-        if (pd && pd.y != null)
-          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y).toFixed(1)}" r="4" fill="${p.color}"/>`;
+        const pg1 = p.ground == null ? pd?.y : Math.max(pd?.y ?? p.ground, p.ground);
+        if (pd && pg1 != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pg1).toFixed(1)}" r="4" fill="${p.color}"/>`;
       } else {
-        let path = "",
-          pen = false;
-        p.data.forEach((d, j) => {
-          if (d.y == null) {
+        if (p.ground != null) drawLine(p.data, p.color, false);
+        else {
+          let path = "",
             pen = false;
-            return;
-          }
-          path += `${pen ? "L" : "M"}${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
-          pen = true;
-          // isolated value (missing before and after, e.g. the freezing level above the ground for one step only):
-          // a line of a single point is invisible, so a dot
-          if (p.data[j - 1]?.y == null && p.data[j + 1]?.y == null)
-            svg.push(
-              `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="3" fill="${p.color}"/>`,
-            );
-        });
-        svg.push(
-          `<path d="${path}" fill="none" stroke="${p.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
-        );
+          p.data.forEach((d, j) => {
+            if (d.y == null) {
+              pen = false;
+              return;
+            }
+            path += `${pen ? "L" : "M"}${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
+            pen = true;
+            // isolated value (missing before and after, e.g. the freezing level above the ground for one step only):
+            // a line of a single point is invisible, so a dot
+            if (p.data[j - 1]?.y == null && p.data[j + 1]?.y == null)
+              svg.push(
+                `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="3" fill="${p.color}"/>`,
+              );
+          });
+          svg.push(
+            `<path d="${path}" fill="none" stroke="${p.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
+          );
+        }
         if (p.snowLimit) drawLimit(p.snowLimit.data, p.snowLimit.color, p);
-        if (pd && pd.y != null)
-          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y).toFixed(1)}" r="4" fill="${p.color}"/>`;
-        if (pd && pd.y2 != null)
+        const pg = (y) => (p.ground == null ? y : Math.max(y ?? p.ground, p.ground)); // below the ground: on the band
+        if (pd && pg(pd.y) != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pg(pd.y)).toFixed(1)}" r="4" fill="${p.color}"/>`;
+        if (pd && p.snowLimit && pg(pd.y2) != null)
           p.pinDot =
             (p.pinDot || "") +
-            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y2).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
+            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pg(pd.y2)).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
       }
       if (p.arrows) {
         // arrows pointing where the wind goes, one every ~22 px
@@ -9901,12 +9959,15 @@
       pinDots.innerHTML = panels
         .map((p) => {
           const d = p.kind === "line" ? valueAt(p, chartPin) : null;
+          const pg = (v) => (p.ground == null ? v : Math.max(v ?? p.ground, p.ground)); // below the ground: on the band
+          const y = pg(d?.y),
+            y2 = p.snowLimit ? pg(d?.y2) : null;
           return (
-            (d && d.y != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(d.y).toFixed(1)}" r="4" fill="${p.color}"/>`
+            (d && y != null
+              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(y).toFixed(1)}" r="4" fill="${p.color}"/>`
               : "") +
-            (d && d.y2 != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(d.y2).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
+            (d && y2 != null
+              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(y2).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
               : "")
           );
         })

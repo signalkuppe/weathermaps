@@ -152,8 +152,9 @@ def complete_vars(store: Store, model_id: str, rid: str) -> list[str]:
 
 def is_complete(store: Store, model_id: str, rid: str) -> bool:
     """All fields of the model have all expected steps in the run."""
-    n_vars = sum(model_id in v.selectors for v in variables.REGISTRY.values())
-    return len(complete_vars(store, model_id, rid)) == n_vars
+    # the terrain (meteogram only) does not hold back a run: without it the levels below the ground just break the line
+    needed = {v.id for v in variables.REGISTRY.values() if model_id in v.selectors and not v.extra.get("constant")}
+    return needed <= set(complete_vars(store, model_id, rid))
 
 
 def area_of(var, store: Store) -> BBox:

@@ -89,6 +89,11 @@ In the meteogram it shares the freezing-level panel ("Zero termico e quota neve"
 solid where the model gives precipitation in the step, dashed and faint where it is dry, read in the map cell like the
 precipitation. Where it is missing the tooltip says "neve fino al suolo" only if the step gives precipitation mostly as
 snow, otherwise "quota neve non disponibile". ICON-2I RUC, without a freezing level, shows the snowfall limit alone.
+Where a level is below the ground (no value from the model) the line does not break: it rests on a brown **ground
+band** at the model terrain height of the point, as a thin dotted line, and the tooltip says "sotto il suolo". The band
+is drawn only when a level is missing or within 500 m of the ground (in the plains it would squash the lines). The
+terrain (`orog`, hidden) is downloaded once per run: GFS HGT at the surface, ICON HSURF (ICON-2I RUC takes ICON-2I's,
+same grid; ICON-CH from the grid constants, cached by grid). It does not hold back a run: without it the line breaks.
 
 For each model **only the latest complete run** is shown. While the next run is coming out, the page shows
 its progress ("12Z in arrivo · 20/56 passi", i.e. "12Z incoming · 20/56 steps"); once complete it replaces the
