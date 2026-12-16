@@ -8544,7 +8544,25 @@
         Math.ceil(Math.max(...ticks.map((t) => tickText(t).length)) * 6.6) + 5,
       pw = W - L - R;
     // legend below the axis: colour and name, in several columns
-    const per = Math.max(2, Math.floor((pw + L) / 150)), // ~150 px per entry ("ICON-CH2 12.5 mm")
+    const legValue = (l) => (temp ? "" : ` ${fmt(l.pts.at(-1)[1])} ${unit}`);
+    // columns as wide as the longest entry (swatch, name and total, e.g. "ECMWF (0.25) 102.5 mm"), so that none
+    // runs into the next one; on phones two columns with a smaller gap, if they fit
+    // (fonts as .ch-leg in style.css)
+    const ruler = document.createElement("canvas").getContext("2d");
+    const textW = (font, text) => ((ruler.font = font), ruler.measureText(text).width);
+    const entryW =
+      19 +
+      Math.max(
+        ...lines.map(
+          (l) =>
+            textW("600 11.5px system-ui, sans-serif", l.label) +
+            textW("11.5px system-ui, sans-serif", legValue(l)),
+        ),
+      );
+    const per = Math.max(
+        pw + L >= 2 * (entryW + 6) ? 2 : 1,
+        Math.floor((pw + L) / (entryW + 18)),
+      ),
       legRows = Math.ceil(lines.length / per),
       LEG = 14 + legRows * 18;
     const fitH =
@@ -8615,7 +8633,7 @@
       svg.push(
         `<line ${l.mean ? 'class="ch-ens-mean" ' : `stroke="${l.color}" `}x1="${x}" x2="${x + 14}" y1="${y}" y2="${y}" stroke-width="3" stroke-linecap="round"/>`,
         // ch-leg: own font (in the image a text without the title class would keep the serif system font)
-        `<text class="ch-leg" x="${x + 19}" y="${y + 4}"><tspan>${l.label}</tspan>${temp ? "" : ` ${fmt(l.pts.at(-1)[1])} ${unit}`}</text>`,
+        `<text class="ch-leg" x="${x + 19}" y="${y + 4}"><tspan>${l.label}</tspan>${legValue(l)}</text>`,
       );
     });
     const H = yBot + AXIS + LEG;
