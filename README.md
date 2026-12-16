@@ -88,6 +88,10 @@ the heights of the levels in ln p; the AIFS has no relative humidity, computed f
 0.1°: its pressure-level messages are six times heavier and it is the same run as the 0.25°. In every model the value
 is missing where there is no crossing, mostly where snow reaches the ground (in the mountains, more often in the
 high-resolution models whose terrain is higher). It is computed even where no precipitation is forecast.
+Checked on one ICON-2I run (16/12/2026, +24h and +36h): computed from ICON-2I's own levels it usually agrees with
+the native field within 50–60 m, but it can be 300–400 m too low when the limit is above about 2000 m, because the
+open data have no levels between 850 and 700 hPa (about 1600 m) and the profile is joined with a straight line there.
+GFS has 800 and 750 hPa too. Treat the computed values as an estimate, especially in the mountains.
 
 For each model **only the latest complete run** is shown. While the next run is coming out, the page shows
 its progress ("12Z in arrivo · 20/56 passi", i.e. "12Z incoming · 20/56 steps"); once complete it replaces the
