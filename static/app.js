@@ -7944,11 +7944,6 @@
           `<text class="ch-tick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
         );
       }
-      if (p.ground != null && p.kind === "line")
-        // the axis starts at the model ground: its height is the first number
-        svg.push(
-          `<text class="ch-tick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
-        );
       if (p.zero && lo < 0 && hi > 0)
         svg.push(
           `<line class="ch-zero" x1="${L}" x2="${L + pw}" y1="${Y(0)}" y2="${Y(0)}"/>`,
@@ -9720,6 +9715,11 @@
             `<text class="ch-tick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
           );
       }
+      if (p.ground != null && p.kind === "line")
+        // the axis starts at the model ground: its height is the first number
+        svg.push(
+          `<text class="ch-tick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
+        );
       if (p.zero && lo < 0 && hi > 0)
         svg.push(
           `<line class="ch-zero" x1="${L}" x2="${L + pw}" y1="${Y(0)}" y2="${Y(0)}"/>`,
