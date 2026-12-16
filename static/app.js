@@ -9773,7 +9773,7 @@
           for (const t of cticks)
             svg.push(
               // decimals of the step: with 0.5 or 2.5 the labels were rounded and repeated ("0 1 1 2")
-              `<text class="ch-tick ch-acc-tick" x="${L + pw + 5}" y="${Yc(t) + 3.5}">${fmt(t, Number.isInteger(cstep) ? 0 : 1)}</text>`,
+              `<text class="ch-tick ch-ytick ch-acc-tick" x="${L + pw + 5}" y="${Yc(t) + 3.5}">${fmt(t, Number.isInteger(cstep) ? 0 : 1)}</text>`,
             );
         }
         const flakes = []; // columns with snow: snowflake on top
