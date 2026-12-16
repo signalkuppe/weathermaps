@@ -9368,7 +9368,7 @@
           : ["a tratti non disponibile", "a tratti assente", "a tratti"]
         : missing * 2 >= data.length
           ? data.slice(0, lastValue).every((d) => d.y != null)
-            ? ["sotto il suolo per il resto del periodo", "poi sotto il suolo"]
+            ? ["sotto il suolo per il resto del periodo", "poi sotto il suolo", "poi sotto suolo"]
             : ["dove manca è sotto il suolo", "a tratti sotto il suolo", "manca a tratti"]
           : limitGaps
             ? hasSnowLimit
@@ -9396,7 +9396,7 @@
         tip: () => (hasZero ? "Zero termico" : "Quota neve"),
         // tooltip: "Zero termico 1850 m · quota neve 1550 m"; where the limit is missing "neve fino al suolo" (snow in
         // the step) or "quota neve non disponibile"
-        extra: hasZero && hasSnowLimit
+        extra: hasZero && V.snowlmt
           ? (d, b) =>
               d.y2 != null
                 ? ` · quota neve ${b(fmt(d.y2, 0))} m`
@@ -9404,15 +9404,16 @@
                   ? " · neve fino al suolo"
                   : " · quota neve non disponibile"
           : null,
-        // RUC: the missing value is replaced by the text (no "— m")
-        valueText: !hasZero
-          ? (d, b) =>
-              d.y != null
-                ? null
-                : d.ground
-                  ? "neve fino al suolo"
-                  : "non disponibile"
-          : null,
+        // missing value replaced by the text (no "— m"): freezing level below the ground (still followed by the
+        // snowfall limit, e.g. "sotto il suolo · neve fino al suolo"), or the reason for the missing snowfall limit (RUC)
+        valueText: (d, b) =>
+          d.y != null
+            ? null
+            : hasZero
+              ? `sotto il suolo${V.snowlmt ? (d.ground ? " · neve fino al suolo" : d.y2 != null ? ` · quota neve ${b(fmt(d.y2, 0))} m` : " · quota neve non disponibile") : ""}`
+              : d.ground
+                ? "neve fino al suolo"
+                : "non disponibile",
       });
     }
     if (V.u10 && V.v10) {
