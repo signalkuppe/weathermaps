@@ -5611,7 +5611,9 @@
     pop.querySelector(".pt-pop-close").addEventListener("click", closePlacePop);
     pop
       .querySelector(".pt-pop-multi")
-      ?.addEventListener("click", () => openChart(p, { multi: "tp" }));
+      ?.addEventListener("click", () =>
+        openChart(p, { multi: "tp", ...savedMulti() }),
+      );
     pop
       .querySelector(".pt-pop-chart:not(.pt-pop-multi)")
       ?.addEventListener("click", () => openChart(p));
@@ -7410,6 +7412,32 @@
   window.addEventListener("resize", () => {
     if (!chartUi.models.hidden) openMultiMenu(true);
   });
+  // the models chosen in the comparison, kept in the browser for the next time it is opened from a place; a link
+  // goes by what it says and does not change the saved choice
+  const MULTI_KEY = "weathermaps.multi.v1";
+  function saveMulti() {
+    const { family, models } = chartContext;
+    if (models && !models.length) return; // no tick left: an empty chart is not worth finding again
+    try {
+      localStorage.setItem(MULTI_KEY, JSON.stringify({ family, models }));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  function savedMulti() {
+    try {
+      const d = JSON.parse(localStorage.getItem(MULTI_KEY) || "null");
+      if (typeof d?.family === "string" && Object.hasOwn(MULTI_GROUPS, d.family))
+        return { family: d.family };
+      const ids = Array.isArray(d?.models)
+        ? d.models.filter((id) => meta.models.some((m) => m.id === id))
+        : [];
+      if (ids.length) return { models: ids };
+    } catch {
+      /* storage unavailable or corrupted data: all models */
+    }
+    return {};
+  }
   // a ready-made group: the choice is complete, the menu closes
   chartUi.groups.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-f]");
@@ -7418,6 +7446,7 @@
     chartContext.models = null;
     openMultiMenu(false);
     chartUi.family.focus();
+    saveMulti();
     loadMulti({ keep: true });
   });
   // a tick: the ticked models; if they are exactly all or one group, back to that choice in the menu.
@@ -7439,6 +7468,7 @@
     );
     chartContext.family = fam || null;
     chartContext.models = fam || same(all) ? null : ids;
+    saveMulti();
     loadMulti({ keep: true });
   });
   chartUi.multi.addEventListener("click", (e) => {
