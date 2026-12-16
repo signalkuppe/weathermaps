@@ -9616,6 +9616,14 @@
       const { ticks, lo, hi, every } = p.scale;
       const Y = (y) => bot - ((y - lo) / (hi - lo || 1)) * PH;
       p.Y = Y;
+      // pixel height of a pinned value: below the ground on its own lifted dotted line (see drawLine), so the two
+      // dots of the freezing-level panel do not cover each other
+      p.pinY = (v, isLimit) =>
+        v == null
+          ? p.ground == null
+            ? null
+            : Y(p.ground) - (isLimit || p.dashed ? 2.5 : 5)
+          : Y(p.ground == null ? v : Math.max(v, p.ground));
       p.top = top;
       p.bot = bot;
       const pd = pin != null ? valueAt(p, pin) : null;
@@ -9683,7 +9691,7 @@
         );
         // labels over everything (grid and curves), with a white halo: pushed at the end of the panel
         p.groundLabels = [
-          `<text class="ch-tick" x="${L + 3}" y="${(gy - 3).toFixed(1)}" style="font-size:9px">suolo del modello ${fmt(p.ground, 0)} m</text>`,
+          `<text class="ch-tick" x="${L + 3}" y="${(gy + 10).toFixed(1)}" style="font-size:9px">suolo del modello ${fmt(p.ground, 0)} m</text>`,
         ];
       }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
@@ -9774,9 +9782,9 @@
       } else if (p.dashed) {
         // only the snowfall limit (ICON-2I RUC): drawn like the second line of the other models
         drawLimit(p.data, p.color, p);
-        const pg1 = p.ground == null ? pd?.y : Math.max(pd?.y ?? p.ground, p.ground);
-        if (pd && pg1 != null)
-          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pg1).toFixed(1)}" r="4" fill="${p.color}"/>`;
+        const py1 = pd ? p.pinY(pd.y, false) : null;
+        if (py1 != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${py1.toFixed(1)}" r="4" fill="${p.color}"/>`;
       } else {
         if (p.ground != null) drawLine(p.data, p.color, false);
         else {
@@ -9801,13 +9809,14 @@
           );
         }
         if (p.snowLimit) drawLimit(p.snowLimit.data, p.snowLimit.color, p);
-        const pg = (y) => (p.ground == null ? y : Math.max(y ?? p.ground, p.ground)); // below the ground: on the band
-        if (pd && pg(pd.y) != null)
-          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pg(pd.y)).toFixed(1)}" r="4" fill="${p.color}"/>`;
-        if (pd && p.snowLimit && pg(pd.y2) != null)
+        const py = pd ? p.pinY(pd.y, false) : null,
+          py2 = pd && p.snowLimit ? p.pinY(pd.y2, true) : null;
+        if (py != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${py.toFixed(1)}" r="4" fill="${p.color}"/>`;
+        if (py2 != null)
           p.pinDot =
             (p.pinDot || "") +
-            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pg(pd.y2)).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
+            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${py2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
       }
       if (p.arrows) {
         // arrows pointing where the wind goes, one every ~22 px
@@ -9979,15 +9988,14 @@
       pinDots.innerHTML = panels
         .map((p) => {
           const d = p.kind === "line" ? valueAt(p, chartPin) : null;
-          const pg = (v) => (p.ground == null ? v : Math.max(v ?? p.ground, p.ground)); // below the ground: on the band
-          const y = pg(d?.y),
-            y2 = p.snowLimit ? pg(d?.y2) : null;
+          const y = d && p.pinY ? p.pinY(d.y, false) : null,
+            y2 = d && p.snowLimit ? p.pinY(d.y2, true) : null;
           return (
-            (d && y != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(y).toFixed(1)}" r="4" fill="${p.color}"/>`
+            (y != null
+              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.color}"/>`
               : "") +
-            (d && y2 != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(y2).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
+            (y2 != null
+              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${y2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
               : "")
           );
         })
