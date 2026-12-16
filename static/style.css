@@ -5930,3 +5930,16 @@ body.share-live .fab-stack {
 :focus-visible {
   outline: none !important;
 }
+/* Instagram story format: icon before the label */
+.share-ratio .share-story {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+  flex: none; /* as wide as icon and label: with flex: 1 it got the width of "1:1" and was cut */
+  padding: 0 10px;
+}
+.share-ratio .share-story svg {
+  flex: none;
+}

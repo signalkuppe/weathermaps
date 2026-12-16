@@ -5840,13 +5840,19 @@
     "4:3": [1600, 1200],
     "1:1": [1200, 1200],
     "16:9": [1600, 900],
+    // Instagram story: full screen on the phone. The map shows in the middle, header and legend sit in opaque bands
+    // above and below it (drawStoryDecor), clear of the parts Instagram covers with its own buttons
+    story: [1080, 1920],
   };
   // "Full": the proportions of all the space available for the frame (the whole map on screen, minus the dialog's
   // bars), updated at every layout. Short side 1200 px like 1:1, so header and legend fit; long side at most 2400
   // (very wide or tall windows: the short side shrinks instead, the proportions stay those of the space).
   let fullAspect = 4 / 3;
   const SHARE_FORMATS = ["full", ...Object.keys(RATIOS)];
-  const FORMAT_NAMES = { full: "Full" };
+  const FORMAT_NAMES = { full: "Full", story: "Storia" };
+  // Lucide "instagram" (ISC)
+  const STORY_ICON =
+    '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="20" x="2" y="2" rx="5" ry="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg>';
   function dims(r) {
     if (r !== "full") return RATIOS[r];
     const a = Math.min(4, Math.max(0.25, fullAspect));
@@ -6134,6 +6140,12 @@
         b.type = "button";
         b.textContent = FORMAT_NAMES[k] || k;
         if (k === "full") b.title = "Tutto lo spazio disponibile";
+        if (k === "story") {
+          b.classList.add("share-story");
+          b.insertAdjacentHTML("afterbegin", STORY_ICON);
+          b.title = "Storia Instagram: verticale a tutto schermo (1080×1920)";
+          b.setAttribute("aria-label", "Storia Instagram");
+        }
         b.setAttribute("aria-pressed", String(k === crop.ratio));
         b.addEventListener("click", () => {
           crop.chosenRatio = k; // kept for the next openings
@@ -6297,6 +6309,7 @@
   /** Header (model, run, field, time), legend and credits over the image: in the final image and, over the live map,
    *  in the share frame's preview. */
   function drawDecor(ctx, OW, OH, texts) {
+    if (crop.ratio === "story") return drawStoryDecor(ctx, OW, OH, texts);
     // header top left: flag, model and run, field and time
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
@@ -6399,6 +6412,102 @@
     ctx.font = `400 13px ${FONT}`;
     ctx.fillStyle = "#5d6677";
     ctx.fillText(texts.attr, 24, OH - 12, OW - 48);
+  }
+
+  // Instagram story bands: Instagram covers ~250 px at the top (progress bar, profile) and ~250 px at the bottom
+  // (reply bar) with its own buttons, so the texts sit on the map side of each band and the outer part stays empty
+  const STORY_TOP = 360,
+    STORY_BOTTOM = 400;
+  /** Story layout: opaque band above the map with flag, title and time, band below with legend and credits. The map
+   *  shows in between (1080×1160), centred in the frame. */
+  function drawStoryDecor(ctx, OW, OH, texts) {
+    const M = 56; // side margins
+    const INK = "#1d2330",
+      MUTED = "#3d4656",
+      SOFT = "#5d6677";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, OW, STORY_TOP);
+    ctx.fillRect(0, OH - STORY_BOTTOM, OW, STORY_BOTTOM);
+    // thin line where the map starts and ends
+    ctx.fillStyle = "rgba(29,35,48,0.12)";
+    ctx.fillRect(0, STORY_TOP - 2, OW, 2);
+    ctx.fillRect(0, OH - STORY_BOTTOM, OW, 2);
+
+    // top band, from the map upwards: subtitle (up to 2 lines), then flag and title
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.font = `500 30px ${FONT}`;
+    const sub = wrapLines(ctx, texts.sub, OW - 2 * M).slice(0, 2);
+    let y = STORY_TOP - 36 - (sub.length - 1) * 40;
+    ctx.fillStyle = MUTED;
+    sub.forEach((l, i) => ctx.fillText(l, M, y + i * 40, OW - 2 * M));
+    y -= 54;
+    const flag = state.extra === "none" ? crop.flag : null;
+    const fh = 34,
+      fw = flag
+        ? Math.round(fh * (flag.naturalWidth / flag.naturalHeight || 4 / 3))
+        : 0;
+    const fx = flag ? fw + 16 : 0;
+    if (flag) {
+      ctx.drawImage(flag, M, y - 30, fw, fh);
+      if (flag.dataset.border) {
+        ctx.strokeStyle = "rgba(29,35,48,0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(M + 0.75, y - 29.25, fw - 1.5, fh - 1.5);
+      }
+    }
+    ctx.fillStyle = INK;
+    ctx.font = `700 42px ${FONT}`;
+    ctx.fillText(texts.title, M + fx, y, OW - 2 * M - fx);
+
+    // bottom band, from the map downwards: unit, colour bar with values, author, credits
+    const { thresholds, colors } = texts.v.scale;
+    const cont = !!texts.v.scale.continuous;
+    const nseg = cont ? thresholds.length - 1 : thresholds.length;
+    const top = OH - STORY_BOTTOM;
+    ctx.fillStyle = MUTED;
+    ctx.font = `600 24px ${FONT}`;
+    ctx.fillText(texts.v.units, M, top + 50);
+    const bw = OW - 2 * M,
+      cw = bw / nseg,
+      ly = top + 70;
+    // values at least ~54 px apart, as in the page legend
+    const every = Math.max(1, Math.ceil(54 / cw), thresholds.length > 14 ? 2 : 1);
+    ctx.font = `500 22px ${FONT}`;
+    thresholds.forEach((t, i) => {
+      if (i < nseg) {
+        if (cont) {
+          const g = ctx.createLinearGradient(M + i * cw, 0, M + (i + 1) * cw, 0);
+          g.addColorStop(0, colors[i]);
+          g.addColorStop(1, colors[i + 1]);
+          ctx.fillStyle = g;
+        } else ctx.fillStyle = colors[i];
+        ctx.fillRect(M + i * cw, ly, cw + 0.5, 24);
+      }
+      ctx.fillStyle = MUTED;
+      ctx.textAlign =
+        i === 0 ? "left" : i === thresholds.length - 1 && cont ? "right" : "center";
+      const skip =
+        (i === 0 && !cont && texts.v.scale.transparent_below == null) ||
+        i % every;
+      const zero = i === 0 && (t === 0.1 || texts.v.units === "mm/h");
+      if (!skip)
+        ctx.fillText(zero ? "0" : String(t).replace("-", "−"), M + i * cw, ly + 52);
+    });
+    ctx.textAlign = "left";
+    ctx.font = `400 22px ${FONT}`;
+    ctx.fillStyle = SOFT;
+    const by = "Realizzato da ";
+    ctx.fillText(by, M, ly + 98);
+    const byW = ctx.measureText(by).width;
+    ctx.font = `700 22px ${FONT}`;
+    ctx.fillStyle = INK;
+    ctx.fillText("signalkuppe.com", M + byW, ly + 98);
+    ctx.font = `400 17px ${FONT}`;
+    ctx.fillStyle = SOFT;
+    wrapLines(ctx, texts.attr, OW - 2 * M)
+      .slice(0, 2)
+      .forEach((l, i) => ctx.fillText(l, M, ly + 130 + i * 24));
   }
 
   // view in the modal: fixed frame in the centre (the largest that fits in the space), below it the captured map
