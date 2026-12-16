@@ -90,8 +90,7 @@ solid where the model gives precipitation in the step, dashed and faint where it
 precipitation. Where it is missing the tooltip says "neve fino al suolo" only if the step gives precipitation mostly as
 snow, otherwise "quota neve non disponibile". ICON-2I RUC, without a freezing level, shows the snowfall limit alone.
 Where a level is below the ground (no value from the model, or below the model terrain, which GFS keeps
-extrapolating) the line does not break: the height axis starts at the model terrain of the point ("suolo del modello",
-a grey line at the bottom of the panel) and the line runs along it, thin and dotted, while the tooltip says "sotto il
+extrapolating) the line does not break: the height axis starts at the model terrain of the point (its height is the first number of the axis) and the line runs along it, thin and dotted, while the tooltip says "sotto il
 suolo". The models smooth the relief (on the Grigna, 2410 m, the 2 km cell is at about 1800 m): the levels are relative
 to the model ground. This is done only when a level is missing or within 500 m of the model ground; in the plains the
 axis stays as before. The model terrain (`orog`, hidden) is downloaded once per run, after the other fields: GFS HGT at
