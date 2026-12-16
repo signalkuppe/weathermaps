@@ -7139,7 +7139,7 @@
         multi: ["tp", "t850"].includes(params.get("chartMulti"))
           ? params.get("chartMulti")
           : null,
-        family: ["ecmwf", "gfs"].includes(params.get("chartFam"))
+        family: Object.hasOwn(MULTI_GROUPS, params.get("chartFam"))
           ? params.get("chartFam")
           : null,
         models: params.has("chartMods")
@@ -7164,7 +7164,7 @@
       pushHistory = true,
       ensemble = false, // GFS ensemble spaghetti (synoptic chart) instead of the meteogram
       multi = null, // "tp" (accumulated) or "t850": all models and the median compared
-      family = null, // with multi: only the ECMWF ("ecmwf") or GFS ("gfs") family, see modelFamily
+      family = null, // with multi: only a group ("ecmwf", "gfs", "lam"), see MULTI_GROUPS
       models = null, // with multi: the models ticked one by one (ids), instead of all or a family
     } = {},
   ) {
@@ -7418,7 +7418,7 @@
     chartUi.family.focus();
     loadMulti({ keep: true });
   });
-  // a tick: the ticked models; if they are exactly all or one family, back to that choice in the menu.
+  // a tick: the ticked models; if they are exactly all or one group, back to that choice in the menu.
   // The menu stays open, to tick several in a row
   chartUi.checks.addEventListener("change", () => {
     if (!chartContext?.multi) return;
@@ -7428,10 +7428,10 @@
     const all = multiCandidates(chartContext.multi).map((m) => m.id);
     const same = (list) =>
       list.length === ids.length && list.every((id) => ids.includes(id));
-    const fam = ["ecmwf", "gfs"].find((f) =>
+    const fam = Object.keys(MULTI_GROUPS).find((f) =>
       same(
         meta.models
-          .filter((m) => modelFamily(m) === f && all.includes(m.id))
+          .filter((m) => MULTI_GROUPS[f].has(m) && all.includes(m.id))
           .map((m) => m.id),
       ),
     );
@@ -8273,6 +8273,16 @@
     if (m.id === "gfs" || m.base === "GFS") return "gfs";
     return null;
   }
+  /** Groups in the comparison menu besides "all": which models they have and how the header names them.
+   *  "lam": every limited-area model, whatever drives it. */
+  const MULTI_GROUPS = {
+    ecmwf: { has: (m) => modelFamily(m) === "ecmwf", text: "base ECMWF" },
+    gfs: { has: (m) => modelFamily(m) === "gfs", text: "base GFS" },
+    lam: {
+      has: (m) => m.id !== "mean" && m.base !== "globale",
+      text: "solo LAM",
+    },
+  };
   /** Median of the lines (same hours as theirs), where at least two models have a value. */
   function familyMedian(lines) {
     const at = (l, h) => {
@@ -8361,11 +8371,11 @@
     const picked = request.models || null; // ticked one by one
     for (const b of chartUi.multi.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.v === v));
-    // all models and the published median, a family, or the ticked ones: the median of the last two is computed here
+    // all models and the published median, a group, or the ticked ones: the median of the last two is computed here
     const models = picked
       ? meta.models.filter((m) => m.id !== "mean" && picked.includes(m.id))
       : family
-        ? meta.models.filter((m) => modelFamily(m) === family)
+        ? meta.models.filter(MULTI_GROUPS[family].has)
         : meta.models;
     fillMultiMenu(v, models, family, picked);
     const what =
@@ -8373,7 +8383,7 @@
       (picked
         ? ` · ${models.length} ${models.length === 1 ? "modello" : "modelli"}`
         : family
-          ? ` · base ${family === "ecmwf" ? "ECMWF" : "GFS"}`
+          ? ` · ${MULTI_GROUPS[family].text}`
           : "");
     multiDetails(what);
     chartUi.warn.hidden = true;
