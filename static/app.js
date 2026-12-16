@@ -7944,6 +7944,11 @@
           `<text class="ch-tick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
         );
       }
+      if (p.ground != null && p.kind === "line")
+        // the axis starts at the model ground: its height is the first number
+        svg.push(
+          `<text class="ch-tick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
+        );
       if (p.zero && lo < 0 && hi > 0)
         svg.push(
           `<line class="ch-zero" x1="${L}" x2="${L + pw}" y1="${Y(0)}" y2="${Y(0)}"/>`,
@@ -9694,7 +9699,7 @@
         );
         // labels over everything (grid and curves), with a white halo: pushed at the end of the panel
         p.groundLabels = [
-          `<text class="ch-tick" x="${L + 3}" y="${(gy + 10).toFixed(1)}" style="font-size:9px">suolo del modello ${fmt(p.ground, 0)} m</text>`,
+          `<text class="ch-tick" x="${L + 3}" y="${(gy + 10).toFixed(1)}" style="font-size:9px">suolo del modello</text>`,
         ];
       }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
@@ -9706,7 +9711,11 @@
           `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(t)}" y2="${Y(t)}"/>`,
         );
         // grid panels: numbers only on the lines that are multiples of `every` (the others are left blank)
-        if (!every || Math.abs(t / every - Math.round(t / every)) < 1e-9)
+        if (
+          (!every || Math.abs(t / every - Math.round(t / every)) < 1e-9) &&
+          // the model ground has its own number (below): no other number too close to it
+          (p.ground == null || Math.abs(Y(t) - Y(p.ground)) >= 12)
+        )
           svg.push(
             `<text class="ch-tick" x="${L - 4}" y="${Y(t) + 3.5}" text-anchor="end">${tickText(t)}</text>`,
           );
