@@ -7080,6 +7080,7 @@
     checks: $("chart-checks"),
     count: $("chart-count"),
     sounding: $("chart-sounding"),
+    ensField: $("chart-ens-field"), // ensemble: temperature or freezing level over the precipitation
     model: $("chart-model"),
     close: $("chart-close"),
   };
@@ -7270,6 +7271,9 @@
     else params.delete("chartRun");
     if (chartContext.ensemble) params.set("chartEns", "1");
     else params.delete("chartEns");
+    if (chartContext.ensemble && chartContext.ensField === "hzero")
+      params.set("chartEnsVar", "hzero");
+    else params.delete("chartEnsVar");
     if (chartContext.multi) params.set("chartMulti", chartContext.multi);
     else params.delete("chartMulti");
     if (chartContext.multi && chartContext.family)
@@ -7340,6 +7344,7 @@
         until,
         pushHistory: false,
         ensemble: params.get("chartEns") === "1" && !!meta.ensemble?.[model],
+        ensField: params.get("chartEnsVar") === "hzero" ? "hzero" : "t850",
         multi: ["tp", "t850"].includes(params.get("chartMulti"))
           ? params.get("chartMulti")
           : null,
@@ -7367,6 +7372,7 @@
       until = state.step,
       pushHistory = true,
       ensemble = false, // GFS ensemble spaghetti (synoptic chart) instead of the meteogram
+      ensField = "t850", // with ensemble: the upper panel, "t850" or "hzero" (only where it is published, GFS)
       multi = null, // "tp" (accumulated) or "t850": all models and the median compared
       family = null, // with multi: only a group ("ecmwf", "gfs", "lam"), see MULTI_GROUPS
       models = null, // with multi: the models ticked one by one (ids), instead of all or a family
@@ -7379,6 +7385,7 @@
     chartUi.pick.hidden = !multi;
     openMultiMenu(false);
     chartUi.sounding.hidden = true;
+    chartUi.ensField.hidden = !ensemble || !!multi;
     chartUi.dialog.classList.remove("side-panel"); // the model charts full screen
     if (multi) {
       // the map's period (model, run and slider hours), turned into dates in loadMulti: the models start at different times
@@ -7416,6 +7423,7 @@
           from: 0,
           until: 384,
           ensemble: true,
+          ensField,
         }
       : {
           place: p,
@@ -7490,6 +7498,7 @@
     writeChartHash();
     if (request.ensemble) {
       const info = meta.ensemble?.[model];
+      syncEnsField(!!info?.fields?.includes("hzero"));
       chartUi.details.textContent = run
         ? `${info.label} · ${cycle(run)} ${fmtRunDay(run)}`
         : "Ensemble non disponibile";
@@ -7513,7 +7522,8 @@
         );
         if (chartContext !== request || !chartUi.dialog.open) return;
         // operational run of the same cycle, downloaded with the ensemble over its whole range (app/ensemble.py)
-        const op = ens.op && { t850: ens.op.t850, tp: ens.op.tp };
+        const op = ens.op && { t850: ens.op.t850, hzero: ens.op.hzero, tp: ens.op.tp };
+        syncEnsField(!!ens.hzero); // the point is what counts: the run may have changed since meta.json was read
         chartData = {
           ensemble: ens,
           clim,
@@ -7579,6 +7589,21 @@
       chartUi.body.replaceChildren(message);
     }
   }
+  /** Ensemble's field menu: the freezing level can be chosen only where the ensemble publishes it (GFS). Elsewhere the
+   *  chart shows the temperature, and the choice comes back when returning to a model that has it. */
+  function syncEnsField(hasHzero) {
+    const option = chartUi.ensField.querySelector('[value="hzero"]');
+    option.disabled = !hasHzero;
+    option.textContent = `Zero termico e pioggia${hasHzero || chartContext.model === "gfs" ? "" : " (solo GFS)"}`;
+    chartUi.ensField.value =
+      hasHzero && chartContext.ensField === "hzero" ? "hzero" : "t850";
+  }
+  chartUi.ensField.addEventListener("change", () => {
+    if (!chartContext?.ensemble) return;
+    chartContext.ensField = chartUi.ensField.value;
+    writeChartHash();
+    if (chartData?.ensemble) drawChart(); // both fields are already in the point's data
+  });
   /** Opens or closes the menu of the compared models: below its button, moved left when it would leave the screen. */
   function openMultiMenu(open) {
     const menu = chartUi.models;
@@ -7719,6 +7744,7 @@
         "chartStep",
         "chartFrom",
         "chartEns",
+        "chartEnsVar",
         "chartMulti",
         "chartFam",
         "chartMods",
@@ -8012,7 +8038,7 @@
   /** Draws the meteogram in the dialog; with `exportW` it returns instead the SVG exportW wide (for the image). */
   /** Ensemble spaghetti: one line per member (thin, coloured), the operational run of the same cycle ("ufficiale") in green,
    *  the control (GFS) dashed and the thick mean;
-   *  temperature at 850 hPa on top, 6-hourly precipitation below. Tooltip with mean and spread of the members. */
+   *  temperature at 850 hPa or freezing level on top (chosen in the header), 6-hourly precipitation below. Tooltip with mean and spread of the members. */
   function drawEnsemble(exportW, exportH) {
     const { ensemble: E, run } = chartData;
     const t0 = runDate(run).getTime();
@@ -8035,18 +8061,30 @@
       });
     const ctl = E.control ? E.members.indexOf(E.control) : -1; // the ECMWF open-data ensemble has no control
     const op = chartData.op; // operational run of the same cycle, if downloaded
+    const hzero = !!E.hzero && chartContext?.ensField === "hzero";
+    const clim = hzero ? null : chartData.clim; // 1991-2020 normals: only for the temperature
     const panels = [
-      {
-        title: "Temperatura 850 hPa",
-        short: "T 850 hPa",
-        unit: "°C",
-        rows: E.t850,
-        op: op?.t850,
-        dec: 1,
-        zero: true,
-        ph: 170,
-        clim: chartData.clim,
-      },
+      hzero
+        ? {
+            title: "Zero termico",
+            short: "Zero termico",
+            unit: "m",
+            rows: E.hzero,
+            op: op?.hzero,
+            dec: 0,
+            ph: 170,
+          }
+        : {
+            title: "Temperatura 850 hPa",
+            short: "T 850 hPa",
+            unit: "°C",
+            rows: E.t850,
+            op: op?.t850,
+            dec: 1,
+            zero: true,
+            ph: 170,
+            clim,
+          },
       {
         title: "Pioggia",
         short: "Pioggia 6h",
@@ -8080,7 +8118,7 @@
           ]
         : []),
       { label: "Media", attrs: 'class="ch-ens-mean" stroke-width="3"' },
-      ...(chartData.clim
+      ...(clim
         ? [
             {
               label: "1991–2020",
@@ -8241,7 +8279,7 @@
           : []),
         { t: "Media", at: (p) => p.mean[i] },
         // 1991-2020 climatology: temperature only, a dash under precipitation
-        ...(chartData.clim
+        ...(clim
           ? [{ t: "Cli.No.", col: CLIM_RED, at: (p) => p.clim?.[i] }]
           : []),
       ]; // climate normal 1991-2020
@@ -8255,7 +8293,7 @@
       if (rows.every((r) => r.vals.every((x) => x === "—"))) return null;
       return { cols: panels.map((p) => p.short), rows };
     };
-    const unitOf = (p) => (p.rain ? "mm" : "°C");
+    const unitOf = (p) => (p.rain ? "mm" : p.unit);
     const pin = chartPin != null && steps.includes(chartPin) ? chartPin : null;
     if (exportW) {
       // pinned time: line on the chart and box with time and values next to it, at the top (like the other charts)
@@ -9017,6 +9055,7 @@
     chartUi.title.textContent = st.name;
     chartUi.model.hidden = true;
     chartUi.multi.hidden = true;
+    chartUi.ensField.hidden = true;
     chartUi.pick.hidden = true;
     openMultiMenu(false);
     chartUi.sounding.hidden = true;

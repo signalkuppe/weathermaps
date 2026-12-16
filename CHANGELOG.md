@@ -3,10 +3,9 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
-## v1.2.1
+## v1.3.0
 
-- iPhone: quando la mappa si ricarica da sola dopo uno zoom veloce, torna allo stesso zoom e allo stesso punto invece che alla vista iniziale; se capita due volte di fila si ricarica comunque invece di restare bloccata.
-- iPhone: le immagini condivise tornano nitide come prima.
+- Ensemble GFS: dal menu in alto si può scegliere anche zero termico e pioggia, al posto di temperatura e pioggia. Ci sono tutti gli scenari, la media, il controllo e la corsa ufficiale. Per ECMWF e AIFS la scelta non è disponibile, perché i loro ensemble non pubblicano lo zero termico.
 
 ## v1.2.0
 

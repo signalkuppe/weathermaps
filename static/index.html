@@ -1249,6 +1249,11 @@
                 <div id="chart-checks" class="cf-checks" role="group" aria-label="Singoli modelli"></div>
               </div>
             </div>
+            <!-- ensemble: what the upper panel shows (precipitation is always below) -->
+            <select id="chart-ens-field" aria-label="Grandezze dell'ensemble" hidden>
+              <option value="t850">Temperatura e pioggia</option>
+              <option value="hzero">Zero termico e pioggia</option>
+            </select>
             <!-- sounding: launch choice (instead of the model) -->
             <select
               id="chart-sounding"

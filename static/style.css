@@ -3359,7 +3359,8 @@ body.radar-mode .badge-radar #radar-slider {
   font-size: 22px;
   line-height: 1.2;
 }
-#chart-model {
+#chart-model,
+#chart-ens-field {
   flex: 0 1 auto;
   min-width: 0;
   width: auto;

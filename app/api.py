@@ -164,7 +164,7 @@ def series_point(request: Request, model: str, run: str, lat: float, lon: float)
 
 @router.get("/ensemble")
 def ensemble_point(request: Request, model: str, lat: float, lon: float):
-    """Ensemble spaghetti of `model` (gfs, ecmwf) at the nearest point: temperature at 850 hPa and precipitation."""
+    """Ensemble spaghetti of `model` (gfs, ecmwf) at the nearest point: temperature at 850 hPa, precipitation and (GFS) freezing level."""
     data = ensemble.point_series(_store(request), model, lat, lon)
     if data is None:
         raise HTTPException(404, "Ensemble non disponibile")
