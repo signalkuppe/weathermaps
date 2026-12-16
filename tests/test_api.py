@@ -410,7 +410,7 @@ def test_series_point_and_tiles(tmp_path):
         d = c.get("/api/series", params={"model": "gfs", "run": "2026110900", "lat": 45.5, "lon": 9.2}).json()
         assert d["vars"]["tp"] == {"steps": [3, 6, 9], "values": [3.0, 6.0, 9.0]}
         assert (d["lat"], d["lon"]) == (45.5, 9.25)  # the nearest 0.25° cell, like the map tooltip
-        assert c.get("/api/meta").json()["series"]  # without it the popup does not show Grafico and Multimodel
+        assert c.get("/api/meta").json()["series"]  # without it the popup does not show Meteogramma and Multimodel
         assert c.get("/api/series", params={"model": "gfs", "run": "2026110100", "lat": 45, "lon": 9}).status_code == 404
         fuori = c.get("/api/series", params={"model": "gfs", "run": "2026110900", "lat": 30, "lon": 9}).json()
         assert fuori["vars"] == {}

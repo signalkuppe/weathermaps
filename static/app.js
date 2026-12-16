@@ -5600,7 +5600,7 @@
       (meta.series
         ? '<div class="pt-pop-btns">' +
           (state.run
-            ? '<button type="button" class="pt-pop-chart" title="Grafico nel tempo">Grafico</button>'
+            ? '<button type="button" class="pt-pop-chart" title="Meteogramma">Meteogramma</button>'
             : "") +
           (meta.series
             ? '<button type="button" class="pt-pop-chart pt-pop-multi" title="Precipitazione e temperatura a 850 hPa di tutti i modelli">Multimodel</button>'
@@ -7268,7 +7268,7 @@
     const text = document.createElement("p");
     text.textContent =
       `Qui ${baseLabel().toLowerCase()} totale è ${onChart.toFixed(dec)} ${u}, sulla mappa ${onMap.toFixed(dec)} ${u}. ` +
-      `Il grafico usa il punto di griglia più vicino (${series.lat.toFixed(2)} N, ${series.lon.toFixed(2)} E, a ` +
+      `Il meteogramma usa il punto di griglia più vicino (${series.lat.toFixed(2)} N, ${series.lon.toFixed(2)} E, a ` +
       `${km < 1 ? "meno di 1" : km.toFixed(1).replace(".", ",")} km), la mappa la cella del modello sotto la ` +
       `località: in montagna i valori cambiano molto in pochi km.`;
     details.append(summary, text);
@@ -7293,7 +7293,7 @@
         : "Ensemble non disponibile";
       chartUi.warn.hidden = true;
       chartUi.body.innerHTML =
-        '<div class="chart-empty">Carico il grafico…</div>';
+        '<div class="chart-empty">Carico il meteogramma…</div>';
       chartData = null;
       chartPin = null;
       try {
@@ -7326,7 +7326,7 @@
         if (chartContext !== request || !chartUi.dialog.open) return;
         const message = document.createElement("div");
         message.className = "chart-empty";
-        message.textContent = `Grafico non disponibile: ${e.message}`;
+        message.textContent = `Meteogramma non disponibile: ${e.message}`;
         chartUi.body.replaceChildren(message);
       }
       return;
@@ -7343,7 +7343,7 @@
       : "Nessuna corsa disponibile";
     chartUi.warn.hidden = true;
     chartUi.body.innerHTML =
-      '<div class="chart-empty">Carico il grafico…</div>';
+      '<div class="chart-empty">Carico il meteogramma…</div>';
     chartData = null;
     chartPin = null;
     try {
@@ -7372,8 +7372,8 @@
       message.className = "chart-empty";
       // with a new run incoming the reason is almost always the update: say so clearly
       message.textContent = (runs[model] || []).some((r) => r.incoming)
-        ? "Il modello si sta aggiornando: il grafico sarà disponibile fra poco, appena la nuova corsa è completa."
-        : `Grafico non disponibile: ${e.message}`;
+        ? "Il modello si sta aggiornando: il meteogramma sarà disponibile fra poco, appena la nuova corsa è completa."
+        : `Meteogramma non disponibile: ${e.message}`;
       chartUi.body.replaceChildren(message);
     }
   }
@@ -9952,7 +9952,7 @@
 
   // ---------- menu of a map point: right click (mouse) or tap (touch) on the map.
   // Header with the value at the point and the coordinates; Condividi (image with marker and value),
-  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Grafico nel tempo, Multimodel.
+  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Meteogramma, Multimodel.
   const mapMenu = document.createElement("div");
   mapMenu.className = "map-menu";
   mapMenu.hidden = true;
@@ -10079,7 +10079,7 @@
       `</div>` +
       `<button type="button" role="menuitem" data-act="share">Condividi questo punto</button>` +
       `<button type="button" role="menuitem" data-act="place">Aggiungi alle località</button>` +
-      `<button type="button" role="menuitem" data-act="chart">Grafico nel tempo</button>` +
+      `<button type="button" role="menuitem" data-act="chart">Meteogramma</button>` +
       (meta.series
         ? `<button type="button" role="menuitem" data-act="multi" title="Precipitazione e temperatura a 850 hPa di tutti i modelli">Multimodel</button>`
         : "");
