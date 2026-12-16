@@ -9703,7 +9703,14 @@
       svg.push(
         `<text class="ch-title" x="0" y="${top - 20}">${p.title}<tspan class="ch-note" dx="4">(${p.unit})${p.note ? " · " + p.note : ""}</tspan></text>`,
       );
+      // axis from the model ground: the panel is closed by an ordinary grid line there; a grid line within 8 px of
+      // it would look like a double edge
+      if (p.ground != null && p.kind === "line")
+        svg.push(
+          `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(p.ground)}" y2="${Y(p.ground)}"/>`,
+        );
       for (const t of ticks) {
+        if (p.ground != null && Math.abs(Y(t) - Y(p.ground)) < 8) continue;
         svg.push(
           `<line class="ch-grid" x1="${L}" x2="${L + pw}" y1="${Y(t)}" y2="${Y(t)}"/>`,
         );
