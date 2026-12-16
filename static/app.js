@@ -7384,7 +7384,9 @@
     const width = chartUi.dialog.clientWidth;
     const at = chartUi.pick.getBoundingClientRect();
     menu.style.left = `${Math.min(0, width - 12 - menu.offsetWidth - at.left)}px`;
-    menu.style.maxHeight = `${Math.max(160, chartUi.dialog.clientHeight - at.bottom - 16)}px`;
+    // from the dialog's top, not the screen's: the dialog may still be sliding up
+    const bottom = at.bottom - chartUi.dialog.getBoundingClientRect().top;
+    menu.style.maxHeight = `${Math.max(160, chartUi.dialog.clientHeight - bottom - 16)}px`;
   }
   chartUi.family.addEventListener("click", () =>
     openMultiMenu(chartUi.models.hidden),
