@@ -1672,6 +1672,7 @@
       "chartEns",
       "chartMulti",
       "chartFam",
+      "chartMods",
       "chartSnd",
     ])
       if (previous.has(key)) p.set(key, previous.get(key));
@@ -5638,7 +5639,9 @@
     pop.querySelector(".pt-pop-close").addEventListener("click", closePlacePop);
     pop
       .querySelector(".pt-pop-multi")
-      ?.addEventListener("click", () => openChart(p, { multi: "tp" }));
+      ?.addEventListener("click", () =>
+        openChart(p, { multi: "tp", ...savedMulti() }),
+      );
     pop
       .querySelector(".pt-pop-chart:not(.pt-pop-multi)")
       ?.addEventListener("click", () => openChart(p));
@@ -6909,7 +6912,12 @@
     details: $("chart-details"),
     warn: $("chart-warn"),
     multi: $("chart-multi"),
+    pick: $("chart-pick"), // model comparison: the button and its menu
     family: $("chart-family"),
+    models: $("chart-models"),
+    groups: $("chart-groups"),
+    checks: $("chart-checks"),
+    count: $("chart-count"),
     sounding: $("chart-sounding"),
     model: $("chart-model"),
     close: $("chart-close"),
@@ -7093,6 +7101,9 @@
     if (chartContext.multi && chartContext.family)
       params.set("chartFam", chartContext.family);
     else params.delete("chartFam");
+    if (chartContext.multi && chartContext.models)
+      params.set("chartMods", chartContext.models.join(","));
+    else params.delete("chartMods");
     if (chartContext.sounding)
       params.set(
         "chartSnd",
@@ -7158,8 +7169,14 @@
         multi: ["tp", "t850"].includes(params.get("chartMulti"))
           ? params.get("chartMulti")
           : null,
-        family: ["ecmwf", "gfs"].includes(params.get("chartFam"))
+        family: Object.hasOwn(MULTI_GROUPS, params.get("chartFam"))
           ? params.get("chartFam")
+          : null,
+        models: params.has("chartMods")
+          ? params
+              .get("chartMods")
+              .split(",")
+              .filter((id) => meta.models.some((m) => m.id === id))
           : null,
       },
     );
@@ -7177,14 +7194,16 @@
       pushHistory = true,
       ensemble = false, // GFS ensemble spaghetti (synoptic chart) instead of the meteogram
       multi = null, // "tp" (accumulated) or "t850": all models and the median compared
-      family = null, // with multi: only the ECMWF ("ecmwf") or GFS ("gfs") family, see modelFamily
+      family = null, // with multi: only a group ("ecmwf", "gfs", "lam"), see MULTI_GROUPS
+      models = null, // with multi: the models ticked one by one (ids), instead of all or a family
     } = {},
   ) {
     chartUi.title.textContent = p.name;
     // model comparison: no model choice, in its place Precipitazione / T 850 hPa
     chartUi.model.hidden = !!multi;
     chartUi.multi.hidden = !multi;
-    chartUi.family.hidden = !multi;
+    chartUi.pick.hidden = !multi;
+    openMultiMenu(false);
     chartUi.sounding.hidden = true;
     chartUi.dialog.classList.remove("side-panel"); // the model charts full screen
     if (multi) {
@@ -7194,7 +7213,7 @@
         (model === state.model
           ? state.run
           : (runs[model] || []).find((x) => !x.incoming)?.run);
-      chartContext = { place: p, model, run: ref, from, until, multi, family };
+      chartContext = { place: p, model, run: ref, from, until, multi, family, models };
       writeChartHash(pushHistory && !chartUi.dialog.open);
       if (!chartUi.dialog.open) chartUi.dialog.showModal();
       chartUi.dialog.focus();
@@ -7386,10 +7405,99 @@
       chartUi.body.replaceChildren(message);
     }
   }
-  chartUi.family.addEventListener("change", () => {
+  /** Opens or closes the menu of the compared models: below its button, moved left when it would leave the screen. */
+  function openMultiMenu(open) {
+    const menu = chartUi.models;
+    menu.hidden = !open;
+    chartUi.family.setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    const width = chartUi.dialog.clientWidth;
+    const at = chartUi.pick.getBoundingClientRect();
+    menu.style.left = `${Math.min(0, width - 12 - menu.offsetWidth - at.left)}px`;
+    // from the dialog's top, not the screen's: the dialog may still be sliding up
+    const bottom = at.bottom - chartUi.dialog.getBoundingClientRect().top;
+    menu.style.maxHeight = `${Math.max(160, chartUi.dialog.clientHeight - bottom - 16)}px`;
+  }
+  chartUi.family.addEventListener("click", () =>
+    openMultiMenu(chartUi.models.hidden),
+  );
+  // a press outside closes the menu; Esc closes only the menu, not the chart (capture: before the pinned time's Esc)
+  chartUi.dialog.addEventListener("pointerdown", (e) => {
+    if (!chartUi.models.hidden && !chartUi.pick.contains(e.target))
+      openMultiMenu(false);
+  });
+  chartUi.dialog.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || chartUi.models.hidden) return;
+      e.preventDefault();
+      e.stopPropagation();
+      openMultiMenu(false);
+      chartUi.family.focus();
+    },
+    true,
+  );
+  window.addEventListener("resize", () => {
+    if (!chartUi.models.hidden) openMultiMenu(true);
+  });
+  // the models chosen in the comparison, kept in the browser for the next time it is opened from the map; a link
+  // goes by what it says and does not change the saved choice
+  const MULTI_KEY = "weathermaps.multi.v1";
+  function saveMulti() {
+    const { family, models } = chartContext;
+    if (models && !models.length) return; // no tick left: an empty chart is not worth finding again
+    try {
+      localStorage.setItem(MULTI_KEY, JSON.stringify({ family, models }));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  function savedMulti() {
+    try {
+      const d = JSON.parse(localStorage.getItem(MULTI_KEY) || "null");
+      if (typeof d?.family === "string" && Object.hasOwn(MULTI_GROUPS, d.family))
+        return { family: d.family };
+      const ids = Array.isArray(d?.models)
+        ? d.models.filter((id) => meta.models.some((m) => m.id === id))
+        : [];
+      if (ids.length) return { models: ids };
+    } catch {
+      /* storage unavailable or corrupted data: all models */
+    }
+    return {};
+  }
+  // a ready-made group: the choice is complete, the menu closes
+  chartUi.groups.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]");
+    if (!b || !chartContext?.multi) return;
+    chartContext.family = b.dataset.f || null;
+    chartContext.models = null;
+    openMultiMenu(false);
+    chartUi.family.focus();
+    saveMulti();
+    loadMulti({ keep: true });
+  });
+  // a tick: the ticked models; if they are exactly all or one group, back to that choice in the menu.
+  // The menu stays open, to tick several in a row
+  chartUi.checks.addEventListener("change", () => {
     if (!chartContext?.multi) return;
-    chartContext.family = chartUi.family.value || null;
-    loadMulti();
+    const ids = [...chartUi.checks.querySelectorAll("input:checked")].map(
+      (i) => i.value,
+    );
+    const all = multiCandidates(chartContext.multi).map((m) => m.id);
+    const same = (list) =>
+      list.length === ids.length && list.every((id) => ids.includes(id));
+    const fam = Object.keys(MULTI_GROUPS).find((f) =>
+      same(
+        meta.models
+          .filter((m) => MULTI_GROUPS[f].has(m) && all.includes(m.id))
+          .map((m) => m.id),
+      ),
+    );
+    chartContext.family = fam || null;
+    chartContext.models = fam || same(all) ? null : ids;
+    saveMulti();
+    loadMulti({ keep: true });
   });
   chartUi.multi.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]");
@@ -7439,6 +7547,7 @@
         "chartEns",
         "chartMulti",
         "chartFam",
+        "chartMods",
         "chartSnd",
       ])
         params.delete(key);
@@ -8224,6 +8333,16 @@
     if (m.id === "gfs" || m.base === "GFS") return "gfs";
     return null;
   }
+  /** Groups in the comparison menu besides "all": which models they have and how the header names them.
+   *  "lam": every limited-area model, whatever drives it. */
+  const MULTI_GROUPS = {
+    ecmwf: { has: (m) => modelFamily(m) === "ecmwf", text: "base ECMWF" },
+    gfs: { has: (m) => modelFamily(m) === "gfs", text: "base GFS" },
+    lam: {
+      has: (m) => m.id !== "mean" && m.base !== "globale",
+      text: "solo LAM",
+    },
+  };
   /** Median of the lines (same hours as theirs), where at least two models have a value. */
   function familyMedian(lines) {
     const at = (l, h) => {
@@ -8244,6 +8363,57 @@
     }
     return out;
   }
+  /** Models that can go in the comparison of `v`: those with a complete run that has the field (not the median). */
+  function multiCandidates(v) {
+    return meta.models.filter(
+      (m) =>
+        m.id !== "mean" &&
+        (runs[m.id] || []).some((x) => !x.incoming && x.variables?.[v]),
+    );
+  }
+  /** The menu of the compared models: the group in use and one tick per model, in its line colour. */
+  function fillMultiMenu(v, shown, family, picked) {
+    const on = new Set(shown.map((m) => m.id));
+    const all = multiCandidates(v);
+    const n = all.filter((m) => on.has(m.id)).length;
+    const group = picked ? null : family || "";
+    for (const b of chartUi.groups.querySelectorAll("button"))
+      b.setAttribute("aria-pressed", String(b.dataset.f === group));
+    // the button shows the choice: the group with its icon, or how many models
+    if (picked)
+      chartUi.family.replaceChildren(n === 1 ? "1 modello" : `${n} modelli`);
+    else {
+      const b = chartUi.groups.querySelector(`[data-f="${group}"]`);
+      const flag = b.querySelector(".flag"); // only the flags: "Tutti i modelli" stays plain text
+      chartUi.family.replaceChildren(
+        ...(flag ? [flag.cloneNode(true)] : []),
+        b.textContent.trim(),
+      );
+    }
+    chartUi.count.textContent = `${n} di ${all.length}`;
+    // same models as before: only the ticks change, so the keyboard focus stays where it is
+    const inputs = [...chartUi.checks.querySelectorAll("input")];
+    if (inputs.map((i) => i.value).join() === all.map((m) => m.id).join()) {
+      for (const i of inputs) i.checked = on.has(i.value);
+      return;
+    }
+    chartUi.checks.replaceChildren(
+      ...all.map((m) => {
+        const label = document.createElement("label");
+        label.className = "cf-check";
+        label.title = m.label || m.id;
+        const input = document.createElement("input");
+        input.type = "checkbox";
+        input.value = m.id;
+        input.checked = on.has(m.id);
+        label.style.setProperty("--c", MULTI_COLORS[m.id] || "#adb5bd");
+        const name = document.createElement("span");
+        name.textContent = shortLabel(m.id);
+        label.append(input, name);
+        return label;
+      }),
+    );
+  }
   /** Comparison header: "Modelli a confronto · what · period". On phones only the period: field and family are
    *  already written in the controls next to it (see .cd-long in style.css). */
   function multiDetails(what, period = "") {
@@ -8251,28 +8421,47 @@
     chartUi.details.innerHTML =
       `<span class="cd-long">Modelli a confronto · ${what}${period ? " · " : ""}</span>${period}`;
   }
-  async function loadMulti() {
+  let multiLoad = 0; // latest load: with several ticks in a row only the last one draws
+  /** `keep`: the chart on screen stays until the new one is ready (change of models, no flash at every tick). */
+  async function loadMulti({ keep = false } = {}) {
     const request = chartContext;
+    const load = ++multiLoad;
     const v = request.multi;
     const family = request.family || null;
+    const picked = request.models || null; // ticked one by one
     for (const b of chartUi.multi.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.v === v));
-    chartUi.family.value = family || "";
+    // all models and the published median, a group, or the ticked ones: the median of the last two is computed here
+    const models = picked
+      ? meta.models.filter((m) => m.id !== "mean" && picked.includes(m.id))
+      : family
+        ? meta.models.filter(MULTI_GROUPS[family].has)
+        : meta.models;
+    fillMultiMenu(v, models, family, picked);
     const what =
       (v === "t850" ? "temperatura a 850 hPa" : "precipitazione cumulata") +
-      (family ? ` · base ${family === "ecmwf" ? "ECMWF" : "GFS"}` : "");
+      (picked
+        ? ` · ${models.length} ${models.length === 1 ? "modello" : "modelli"}`
+        : family
+          ? ` · ${MULTI_GROUPS[family].text}`
+          : "");
     multiDetails(what);
     chartUi.warn.hidden = true;
-    chartUi.body.innerHTML =
-      '<div class="chart-empty">Carico il grafico…</div>';
-    chartData = null;
+    if (keep && chartData) clearChartPin();
+    else {
+      chartUi.body.innerHTML =
+        '<div class="chart-empty">Carico il grafico…</div>';
+      chartData = null;
+    }
     chartPin = null;
     writeChartHash();
     const { lat, lon } = request.place;
-    // all models and the published median, or one family only: its median is computed here (see familyMedian)
-    const models = family
-      ? meta.models.filter((m) => modelFamily(m) === family)
-      : meta.models;
+    if (!models.length) {
+      chartData = null;
+      chartUi.body.innerHTML =
+        '<div class="chart-empty">Spunta almeno un modello.</div>';
+      return;
+    }
     const got = await Promise.all(
       models.map(async (m) => {
         const r = (runs[m.id] || []).find(
@@ -8287,9 +8476,11 @@
         }
       }),
     );
-    if (chartContext !== request || !chartUi.dialog.open) return;
+    if (chartContext !== request || load !== multiLoad || !chartUi.dialog.open)
+      return;
     const ok = got.filter(Boolean);
     if (!ok.length) {
+      chartData = null;
       chartUi.body.innerHTML =
         '<div class="chart-empty">Nessun modello ha dati in questo punto.</div>';
       return;
@@ -8369,7 +8560,7 @@
         };
       })
       .filter((l) => l.pts.length > 1);
-    if (family) {
+    if (family || picked) {
       const med = familyMedian(lines);
       if (med.length > 1)
         lines.push({ id: "mean", label: "Mediana", mean: true, color: null, pts: med, run: lines[0]?.run });
@@ -8423,9 +8614,28 @@
         Math.ceil(Math.max(...ticks.map((t) => tickText(t).length)) * 6.6) + 5,
       pw = W - L - R;
     // legend below the axis: colour and name, in several columns
-    const per = Math.max(2, Math.floor((pw + L) / 150)), // ~150 px per entry ("ICON-CH2 12.5 mm")
+    const legValue = (l) => (temp ? "" : ` ${fmt(l.pts.at(-1)[1])} ${unit}`);
+    // columns as wide as the longest entry (swatch, name and total, e.g. "ECMWF (0.25) 102.5 mm"), so that none
+    // runs into the next one; on phones two columns with a smaller gap, if they fit
+    // (fonts as .ch-leg in style.css)
+    const ruler = document.createElement("canvas").getContext("2d");
+    const textW = (font, text) => ((ruler.font = font), ruler.measureText(text).width);
+    const entryW =
+      19 +
+      Math.max(
+        ...lines.map(
+          (l) =>
+            textW("600 11.5px system-ui, sans-serif", l.label) +
+            textW("11.5px system-ui, sans-serif", legValue(l)),
+        ),
+      );
+    const per = Math.max(
+        pw + L >= 2 * (entryW + 6) ? 2 : 1,
+        Math.floor((pw + L) / (entryW + 18)),
+      ),
       legRows = Math.ceil(lines.length / per),
-      LEG = 14 + legRows * 18;
+      LEG_GAP = 12, // space between the days on the axis and the legend
+      LEG = LEG_GAP + 14 + legRows * 18;
     const fitH =
       exportH ||
       (chartUi.body.clientHeight > 320 ? chartUi.body.clientHeight - 12 : null);
@@ -8490,11 +8700,11 @@
     const colW = (pw + L) / per;
     sorted.forEach((l, i) => {
       const x = (i % per) * colW,
-        y = yBot + AXIS + 4 + Math.floor(i / per) * 18;
+        y = yBot + AXIS + LEG_GAP + 4 + Math.floor(i / per) * 18;
       svg.push(
         `<line ${l.mean ? 'class="ch-ens-mean" ' : `stroke="${l.color}" `}x1="${x}" x2="${x + 14}" y1="${y}" y2="${y}" stroke-width="3" stroke-linecap="round"/>`,
         // ch-leg: own font (in the image a text without the title class would keep the serif system font)
-        `<text class="ch-leg" x="${x + 19}" y="${y + 4}"><tspan>${l.label}</tspan>${temp ? "" : ` ${fmt(l.pts.at(-1)[1])} ${unit}`}</text>`,
+        `<text class="ch-leg" x="${x + 19}" y="${y + 4}"><tspan>${l.label}</tspan>${legValue(l)}</text>`,
       );
     });
     const H = yBot + AXIS + LEG;
@@ -8633,7 +8843,8 @@
     chartUi.title.textContent = st.name;
     chartUi.model.hidden = true;
     chartUi.multi.hidden = true;
-    chartUi.family.hidden = true;
+    chartUi.pick.hidden = true;
+    openMultiMenu(false);
     chartUi.sounding.hidden = true;
     chartContext = {
       place: { name: st.name, lat: st.lat, lon: st.lon },
@@ -9769,7 +9980,7 @@
 
   // ---------- menu of a map point: right click (mouse) or tap (touch) on the map.
   // Header with the value at the point and the coordinates; Condividi (image with marker and value),
-  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Grafico nel tempo.
+  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Grafico nel tempo, Multimodel.
   const mapMenu = document.createElement("div");
   mapMenu.className = "map-menu";
   mapMenu.hidden = true;
@@ -9896,7 +10107,10 @@
       `</div>` +
       `<button type="button" role="menuitem" data-act="share">Condividi questo punto</button>` +
       `<button type="button" role="menuitem" data-act="place">Aggiungi alle località</button>` +
-      `<button type="button" role="menuitem" data-act="chart">Grafico nel tempo</button>`;
+      `<button type="button" role="menuitem" data-act="chart">Grafico nel tempo</button>` +
+      (meta.series
+        ? `<button type="button" role="menuitem" data-act="multi" title="Precipitazione e temperatura a 850 hPa di tutti i modelli">Multimodel</button>`
+        : "");
     mapMenu.hidden = false;
     mapMenuPin.classList.remove("loading");
     mapMenuPin.hidden = false;
@@ -10044,12 +10258,15 @@
     if (act === "share") {
       shareUi.btn.pin = { latlng: ll, text };
       shareUi.btn.click();
-    } else if (act === "chart")
-      openChart({
-        name: coordText(ll),
-        lat: +ll.lat.toFixed(4),
-        lon: +ll.lng.toFixed(4),
-      });
+    } else if (act === "chart" || act === "multi")
+      openChart(
+        {
+          name: coordText(ll),
+          lat: +ll.lat.toFixed(4),
+          lon: +ll.lng.toFixed(4),
+        },
+        act === "multi" ? { multi: "tp", ...savedMulti() } : {},
+      );
   });
   const onMapSurface = (t) =>
     !!t.closest?.("#map, .wm-native-map") &&
