@@ -9664,7 +9664,7 @@
         );
         if (bot - gy >= 11)
           svg.push(
-            `<text class="ch-tick" x="${L + 4}" y="${(bot - 3).toFixed(1)}" fill="#6b5130">suolo ${fmt(p.ground, 0)} m</text>`,
+            `<text class="ch-tick" x="${L + 4}" y="${(bot - 3).toFixed(1)}" fill="#6b5130">suolo del modello ${fmt(p.ground, 0)} m</text>`,
           );
       }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
