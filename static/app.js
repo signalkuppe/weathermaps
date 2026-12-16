@@ -1773,13 +1773,15 @@
   // "change" as before, so the rest of the page does not know about the menus.
   const svgIcon = (paths, size = 24) =>
     `<svg viewBox="0 0 ${size} ${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
-  // Lucide (ISC): cloud-rain, thermometer, snowflake, wind, gauge, clock, x, chevron-right
+  // Lucide (ISC): cloud-rain, thermometer, snowflake, wind, gauge, globe, grid-3x3, clock, x, chevron-right
   const MENU_ICONS = {
     rain: svgIcon('<path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/>'),
     temp: svgIcon('<path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/>'),
     snow: svgIcon('<path d="M2 12h20"/><path d="M12 2v20"/><path d="m20 16-4-4 4-4"/><path d="m4 8 4 4-4 4"/><path d="m16 4-4 4-4-4"/><path d="m8 20 4-4 4 4"/>'),
     wind: svgIcon('<path d="M12.8 19.6A2 2 0 1 0 14 16H2"/><path d="M17.5 8a2.5 2.5 0 1 1 2 4H2"/><path d="M9.8 4.4A2 2 0 1 1 11 8H2"/>'),
     gauge: svgIcon('<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>'),
+    globe: svgIcon('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>'),
+    grid: svgIcon('<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18"/><path d="M3 15h18"/><path d="M9 3v18"/><path d="M15 3v18"/>'),
     clock: svgIcon('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'),
     close: svgIcon('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
     chevron: svgIcon('<path d="m9 18 6-6-6-6"/>'),
@@ -1818,10 +1820,11 @@
   const minutesAgo = (ms) => Math.max(0, Math.round((Date.now() - ms) / 60000));
   const shortAge = (min) =>
     min < 60 ? `${min} min` : min < 48 * 60 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} g`;
-  function modelSub(m) {
+  function modelSub(m, withBase = true) {
     const run = (runs?.[m.id] || []).find((r) => !r.incoming)?.run;
     const base = !m.base ? "" : ["globale", "mediana"].includes(m.base) ? m.base : `base ${m.base}`;
-    return [run ? `${cycle(run)} ${fmtRunDay(run)}` : "nessuna corsa", base].filter(Boolean).join(" · ");
+    // in the grouped list the section already says it: only the run
+    return [run ? `${cycle(run)} ${fmtRunDay(run)}` : "nessuna corsa", withBase && base].filter(Boolean).join(" · ");
   }
 
   function modelRow(m, withAge) {
@@ -1837,7 +1840,7 @@
       `<span class="mm-icon">${modelIcon(m)}</span>` +
       `<span class="mm-name">${escapeHtml(m.label)}${late ? `<span class="mm-late" title="In ritardo: ${lateText(late)}"></span>` : ""}</span>` +
       age +
-      `<span class="mm-sub">${escapeHtml(modelSub(m))}</span></button>`
+      `<span class="mm-sub">${escapeHtml(modelSub(m, withAge))}</span></button>`
     );
   }
   function recentModels() {
@@ -1846,19 +1849,59 @@
       .sort((a, b) => arrivedAt(b.id) - arrivedAt(a.id))
       .slice(0, RECENT_COUNT);
   }
+  // "Tutti i modelli" in sections: the global models (and the median), then the limited-area models grouped by the
+  // model that drives them at the edges (`base` in meta.json). A LAM with no or an unknown base goes in "Altri"
+  const LAM_BASES = [
+    ["IFS", "Base ECMWF IFS"],
+    ["GFS", "Base GFS"],
+    ["ICON", "Base ICON"],
+    ["ARPEGE", "Base ARPEGE"],
+  ];
+  const isGlobal = (m) => m.base === "globale" || m.id === "mean";
+  function lamGroups() {
+    const lams = meta.models.filter((m) => !isGlobal(m));
+    const known = new Set(LAM_BASES.map((b) => b[0]));
+    return [
+      ...LAM_BASES.map(([base, title]) => [title, lams.filter((m) => m.base === base)]),
+      ["Altri", lams.filter((m) => !known.has(m.base))],
+    ].filter((g) => g[1].length);
+  }
+  /** Splits the LAM groups, in order, into two columns as even as possible (a group is never cut). */
+  function splitGroups(groups) {
+    const w = (gs) => gs.reduce((t, g) => t + g[1].length + 0.6, 0); // a heading weighs about 0.6 rows
+    let best = groups.length;
+    let bestH = Infinity;
+    for (let k = 1; k <= groups.length; k++) {
+      const h = Math.max(w(groups.slice(0, k)), w(groups.slice(k)));
+      if (h < bestH) [best, bestH] = [k, h];
+    }
+    return [groups.slice(0, best), groups.slice(best)];
+  }
+  const groupHtml = ([title, models]) =>
+    `<div class="mm-subgroup" role="group" aria-label="${escapeHtml(title)}"><div class="mm-subhead">${escapeHtml(title)}</div>` +
+    `${models.map((m) => modelRow(m, false)).join("")}</div>`;
   const closeBtn = `<button type="button" class="mm-close" aria-label="Chiudi" title="Chiudi">${MENU_ICONS.close}</button>`;
 
   // ----- contents (computer panel and phone sheet)
   function modelPanel(el) {
-    const models = meta.models;
-    const half = Math.ceil(models.length / 2);
+    const globals = meta.models.filter(isGlobal);
+    const half = Math.ceil(globals.length / 2);
+    const lams = lamGroups();
     el.className = "mm-pop mm-pop-models";
     el.innerHTML =
       `<div class="mm-recent"><div class="mm-head mm-head-recent">${MENU_ICONS.clock}Appena aggiornati</div>` +
       `${recentModels().map((m) => modelRow(m, true)).join("")}</div>` +
-      `<div class="mm-all"><div class="mm-head">Tutti i modelli${closeBtn}</div><div class="mm-cols">` +
-      `<div class="mm-col">${models.slice(0, half).map((m) => modelRow(m, false)).join("")}</div>` +
-      `<div class="mm-col">${models.slice(half).map((m) => modelRow(m, false)).join("")}</div></div></div>`;
+      `<div class="mm-all"><div class="mm-head">${MENU_ICONS.globe}Globali${closeBtn}</div><div class="mm-cols">` +
+      `<div class="mm-col">${globals.slice(0, half).map((m) => modelRow(m, false)).join("")}</div>` +
+      `<div class="mm-col">${globals.slice(half).map((m) => modelRow(m, false)).join("")}</div></div>` +
+      (lams.length
+        ? `<div class="mm-head mm-head-lam">${MENU_ICONS.grid}LAM, per modello di base</div><div class="mm-cols">` +
+          splitGroups(lams)
+            .map((col) => `<div class="mm-col">${col.map(groupHtml).join("")}</div>`)
+            .join("") +
+          `</div>`
+        : "") +
+      `</div>`;
   }
   function fieldPanel(el) {
     el.className = "mm-pop mm-pop-fields";
@@ -1887,8 +1930,12 @@
     el.innerHTML =
       `<section class="mm-group mm-group-recent"><div class="mm-sheet-sec"><span>Appena aggiornati</span>${MENU_ICONS.clock}</div>` +
       `<div class="mm-list">${recentModels().map((m) => modelRow(m, true)).join("")}</div></section>` +
-      `<section class="mm-group"><div class="mm-sheet-sec"><span>Tutti i modelli</span></div>` +
-      `<div class="mm-list">${meta.models.map((m) => modelRow(m, false)).join("")}</div></section>`;
+      `<section class="mm-group"><div class="mm-sheet-sec"><span>Globali</span>${MENU_ICONS.globe}</div>` +
+      `<div class="mm-list">${meta.models.filter(isGlobal).map((m) => modelRow(m, false)).join("")}</div></section>` +
+      (lamGroups().length
+        ? `<section class="mm-group"><div class="mm-sheet-sec"><span>LAM, per modello di base</span>${MENU_ICONS.grid}</div>` +
+          `<div class="mm-list">${lamGroups().map(groupHtml).join("")}</div></section>`
+        : "");
   }
   function fieldSheet(el) {
     el.className = "mm-sheet-body mm-sheet-fields";
