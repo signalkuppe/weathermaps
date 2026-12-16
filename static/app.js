@@ -6918,9 +6918,10 @@
   // and goes away once the end is reached
   const chartFade = () => {
     const b = chartUi.body;
+    // a few px left (desktop) are not worth fading the days on the axis
     b.classList.toggle(
       "more-below",
-      b.scrollHeight - b.clientHeight - b.scrollTop > 24, // a few px left (desktop) are not worth hiding the days
+      b.scrollHeight - b.clientHeight - b.scrollTop > 24,
     );
   };
   chartUi.body.addEventListener("scroll", chartFade, { passive: true });
