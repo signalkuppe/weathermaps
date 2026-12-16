@@ -239,6 +239,15 @@ The `.github/workflows/pages.yml` workflow runs once an hour on GitHub Actions: 
 data from cache, downloads missing steps (`scripts/fetch_once.py`), generates the static site
 (`scripts/build_static.py`) and publishes it on GitHub Pages. Only complete runs are published as maps.
 
+**A push to `main` publishes nothing.** The site is always built from the latest version tag (`v*`) on `main`, also in
+the hourly runs, which only bring new data. To publish a new version: add its section to `CHANGELOG.md`, tag the commit
+on `main` and push the tag; the next hourly run picks it up. To publish it at once, start the workflow by hand, with
+`page_only` if the version changes only `static/` and `CHANGELOG.md` (1-2 minutes instead of ~8):
+
+```bash
+gh workflow run pages.yml --ref main -f page_only=true
+```
+
 Fields are published in a compact format (`.bin`, values as 16-bit integers, `app/packed.py`): about a third of the
 JSON. The data files (fields, meteogram tiles and ensemble points) are also stored gzip-compressed: GitHub Pages
 compresses on the wire but counts the stored size against its 1 GB limit, and compressed the site weighs about a
