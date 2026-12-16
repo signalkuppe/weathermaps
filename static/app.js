@@ -7412,7 +7412,7 @@
   window.addEventListener("resize", () => {
     if (!chartUi.models.hidden) openMultiMenu(true);
   });
-  // the models chosen in the comparison, kept in the browser for the next time it is opened from a place; a link
+  // the models chosen in the comparison, kept in the browser for the next time it is opened from the map; a link
   // goes by what it says and does not change the saved choice
   const MULTI_KEY = "weathermaps.multi.v1";
   function saveMulti() {
@@ -9951,7 +9951,7 @@
 
   // ---------- menu of a map point: right click (mouse) or tap (touch) on the map.
   // Header with the value at the point and the coordinates; Condividi (image with marker and value),
-  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Grafico nel tempo.
+  // Aggiungi alle località (name prefilled with the coordinates, editable right away), Grafico nel tempo, Multimodel.
   const mapMenu = document.createElement("div");
   mapMenu.className = "map-menu";
   mapMenu.hidden = true;
@@ -10078,7 +10078,10 @@
       `</div>` +
       `<button type="button" role="menuitem" data-act="share">Condividi questo punto</button>` +
       `<button type="button" role="menuitem" data-act="place">Aggiungi alle località</button>` +
-      `<button type="button" role="menuitem" data-act="chart">Grafico nel tempo</button>`;
+      `<button type="button" role="menuitem" data-act="chart">Grafico nel tempo</button>` +
+      (meta.series
+        ? `<button type="button" role="menuitem" data-act="multi" title="Precipitazione e temperatura a 850 hPa di tutti i modelli">Multimodel</button>`
+        : "");
     mapMenu.hidden = false;
     mapMenuPin.classList.remove("loading");
     mapMenuPin.hidden = false;
@@ -10226,12 +10229,15 @@
     if (act === "share") {
       shareUi.btn.pin = { latlng: ll, text };
       shareUi.btn.click();
-    } else if (act === "chart")
-      openChart({
-        name: coordText(ll),
-        lat: +ll.lat.toFixed(4),
-        lon: +ll.lng.toFixed(4),
-      });
+    } else if (act === "chart" || act === "multi")
+      openChart(
+        {
+          name: coordText(ll),
+          lat: +ll.lat.toFixed(4),
+          lon: +ll.lng.toFixed(4),
+        },
+        act === "multi" ? { multi: "tp", ...savedMulti() } : {},
+      );
   });
   const onMapSurface = (t) =>
     !!t.closest?.("#map, .wm-native-map") &&
