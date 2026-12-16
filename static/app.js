@@ -9323,36 +9323,58 @@
     if (hasZero || hasSnowLimit) {
       const main = hasZero ? V.hzero : V.snowlmt;
       const limitAt = new Map(
-        hasZero && hasSnowLimit
-          ? V.snowlmt.steps.map((x, i) => [x, V.snowlmt.values[i]])
-          : [],
+        V.snowlmt ? V.snowlmt.steps.map((x, i) => [x, V.snowlmt.values[i]]) : [],
       );
-      // precipitation in the step ending at x (from the totals since the start), at least 0.1 mm
+      // precipitation and snow in the step ending at x (from the totals since the start)
       const rainAt = new Map(
         (rawRain?.steps || []).map((x, i) => [x, rawRain.values[i]]),
       );
-      const wet = (x, prev) => {
-        const cur = rainAt.get(x),
-          before = prev > 0 ? rainAt.get(prev) : 0;
-        return cur != null && before != null && cur - before >= 0.1;
-      };
-      const data = points(main).map((d) =>
-        hasZero && hasSnowLimit ? { ...d, y2: limitAt.get(d.x) ?? null } : d,
+      const snowTotAt = new Map(
+        (series.vars.sf?.steps || []).map((x, i) => [x, series.vars.sf.values[i]]),
       );
+      const inStep = (at, x, prev) => {
+        const cur = at.get(x),
+          before = prev > 0 ? at.get(prev) : 0;
+        return cur == null || before == null ? null : Math.max(0, cur - before);
+      };
+      const wet = (x, prev) => (inStep(rainAt, x, prev) ?? 0) >= 0.1;
+      // where the snowfall limit is missing the model almost always has snow down to the ground, but not always: say
+      // so only when the step gives precipitation, mostly as snow (cm of snow = mm of water, 10:1)
+      const groundSnow = (x, prev) => {
+        const rain = inStep(rainAt, x, prev),
+          snow = inStep(snowTotAt, x, prev);
+        return rain != null && snow != null && rain >= 0.1 && snow >= rain / 2;
+      };
+      const data = points(main).map((d, j, all) => {
+        const prev = j > 0 ? all[j - 1].x : (from ?? 0);
+        const y2 = hasZero && hasSnowLimit ? (limitAt.get(d.x) ?? null) : undefined;
+        const limit = hasZero ? y2 : d.y;
+        return {
+          ...d,
+          ...(y2 !== undefined ? { y2 } : {}),
+          ground: limit == null && groundSnow(d.x, prev),
+        };
+      });
       const limit = hasZero ? data.map((d) => ({ x: d.x, y: d.y2 })) : data;
       // mostly missing: say why, otherwise a few dots look like broken data
       const missing = data.filter((d) => d.y == null).length;
       const lastValue = data.findLastIndex((d) => d.y != null);
-      // [long, short]: the short one if the long one does not fit next to the title (phones)
+      const limitGaps =
+        hasZero && V.snowlmt && data.some((d) => d.y != null && d.y2 == null);
+      // [long, short, shortest]: the first that fits next to the title (phones)
       const info = !hasZero
         ? missing * 2 < data.length
           ? undefined
-          : ["dove manca nevica fino al suolo", "manca: neve al suolo"]
-        : missing * 2 < data.length
-          ? undefined
-          : data.slice(0, lastValue).every((d) => d.y != null)
+          : ["a tratti non disponibile", "a tratti assente", "a tratti"]
+        : missing * 2 >= data.length
+          ? data.slice(0, lastValue).every((d) => d.y != null)
             ? ["sotto il suolo per il resto del periodo", "poi sotto il suolo"]
-            : ["dove manca è sotto il suolo", "a tratti sotto il suolo"];
+            : ["dove manca è sotto il suolo", "a tratti sotto il suolo", "manca a tratti"]
+          : limitGaps
+            ? hasSnowLimit
+              ? ["quota neve a tratti non disponibile", "quota neve a tratti", "q. neve a tratti"]
+              : ["quota neve non disponibile qui", "quota neve assente", "q. neve assente"]
+            : undefined;
       panels.push({
         title: !hasZero
           ? "Quota neve"
@@ -9372,15 +9394,25 @@
         grid: 250, // a line every 250 m, or every 500, 1000... with wide ranges
         span: 1000, // at least 1000 m on the axis: a few values (freezing level mostly below the ground) do not look broken
         tip: () => (hasZero ? "Zero termico" : "Quota neve"),
-        // tooltip: "Zero termico 1850 m · quota neve 1550 m", or "neve fino al suolo" where the limit is missing
+        // tooltip: "Zero termico 1850 m · quota neve 1550 m"; where the limit is missing "neve fino al suolo" (snow in
+        // the step) or "quota neve non disponibile"
         extra: hasZero && hasSnowLimit
           ? (d, b) =>
               d.y2 != null
                 ? ` · quota neve ${b(fmt(d.y2, 0))} m`
-                : " · neve fino al suolo"
-          : !hasZero
-            ? (d) => (d.y == null ? " (neve fino al suolo)" : "")
-            : null,
+                : d.ground
+                  ? " · neve fino al suolo"
+                  : " · quota neve non disponibile"
+          : null,
+        // RUC: the missing value is replaced by the text (no "— m")
+        valueText: !hasZero
+          ? (d, b) =>
+              d.y != null
+                ? null
+                : d.ground
+                  ? "neve fino al suolo"
+                  : "non disponibile"
+          : null,
       });
     }
     if (V.u10 && V.v10) {
@@ -9423,6 +9455,8 @@
             : ""; // map accumulation (if chosen) and total since the start
       const snow =
         p.kind === "bar" && d.snow >= 0.05 ? ` (${b(fmt(d.snow, 1))} cm)` : ""; // snow, as in the title
+      const own = p.valueText?.(d, b);
+      if (own) return own; // missing snowfall limit (ICON-2I RUC): the reason instead of "— m"
       const more = p.extra ? p.extra(d, b) : ""; // second line of the panel (snowfall limit)
       return `${b(fmt(d.y, p.dec))} ${p.unit}${span && p.kind === "bar" ? ` in ${d.b - d.a}h` : ""}${snow}${extra}${more}`;
     };
@@ -9715,7 +9749,7 @@
             Math.ceil(p.title.length * 7.3 + (p.unit.length + 3) * 6.3) + 8,
           room = W - R - bx,
           text =
-            p.info.find((t) => t.length * 6.2 + 16 <= room) ??
+            p.info.find((t) => t.length * 6.6 + 16 <= room) ?? // 6.6: margin, 6.2 overflowed on phones
             p.info[p.info.length - 1],
           bw = Math.ceil(text.length * 6.2) + 16,
           bh = 19,
