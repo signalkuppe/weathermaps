@@ -8309,11 +8309,17 @@
     const group = picked ? null : family || "";
     for (const b of chartUi.groups.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b.dataset.f === group));
-    chartUi.family.firstElementChild.textContent = picked
-      ? n === 1
-        ? "1 modello"
-        : `${n} modelli`
-      : chartUi.groups.querySelector(`[data-f="${group}"]`).textContent;
+    // the button shows the choice: the group with its icon, or how many models
+    if (picked)
+      chartUi.family.replaceChildren(n === 1 ? "1 modello" : `${n} modelli`);
+    else {
+      const b = chartUi.groups.querySelector(`[data-f="${group}"]`);
+      const flag = b.querySelector(".flag"); // only the flags: "Tutti i modelli" stays plain text
+      chartUi.family.replaceChildren(
+        ...(flag ? [flag.cloneNode(true)] : []),
+        b.textContent.trim(),
+      );
+    }
     chartUi.count.textContent = `${n} di ${all.length}`;
     // same models as before: only the ticks change, so the keyboard focus stays where it is
     const inputs = [...chartUi.checks.querySelectorAll("input")];

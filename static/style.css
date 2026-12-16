@@ -4593,6 +4593,7 @@ body.share-nopoints .leaflet-marker-icon.pt {
 .cf-groups button {
   display: flex;
   align-items: center;
+  gap: 8px;
   width: 100%;
   padding: 7px 8px;
   border: 0;
