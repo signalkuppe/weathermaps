@@ -9313,31 +9313,74 @@
         grid: 1, // a line every degree, or every 2, 4... with wide ranges
         tip: () => "T 850 hPa",
       });
-    // freezing level: the model gives no value where it is below the ground (the whole column below 0 °C, e.g. on high
+    // freezing level and snowfall limit (ICON models), one panel with one height scale: the snowfall limit is a dashed
+    // violet line (the colour of snow in the bars), solid where the model gives precipitation in the step that ends
+    // there, faint where it is dry (the model gives a snowfall limit even with clear skies). The model gives no value
+    // where the level is below the ground (the whole column below 0 °C, or snow down to the ground, e.g. on high
     // peaks); if it is below the ground for the whole series there is nothing to draw
-    if (V.hzero?.values.some((x) => x != null)) {
-      const data = points(V.hzero);
+    const hasZero = V.hzero?.values.some((x) => x != null),
+      hasSnowLimit = V.snowlmt?.values.some((x) => x != null);
+    if (hasZero || hasSnowLimit) {
+      const main = hasZero ? V.hzero : V.snowlmt;
+      const limitAt = new Map(
+        hasZero && hasSnowLimit
+          ? V.snowlmt.steps.map((x, i) => [x, V.snowlmt.values[i]])
+          : [],
+      );
+      // precipitation in the step ending at x (from the totals since the start), at least 0.1 mm
+      const rainAt = new Map(
+        (rawRain?.steps || []).map((x, i) => [x, rawRain.values[i]]),
+      );
+      const wet = (x, prev) => {
+        const cur = rainAt.get(x),
+          before = prev > 0 ? rainAt.get(prev) : 0;
+        return cur != null && before != null && cur - before >= 0.1;
+      };
+      const data = points(main).map((d) =>
+        hasZero && hasSnowLimit ? { ...d, y2: limitAt.get(d.x) ?? null } : d,
+      );
+      const limit = hasZero ? data.map((d) => ({ x: d.x, y: d.y2 })) : data;
       // mostly missing: say why, otherwise a few dots look like broken data
       const missing = data.filter((d) => d.y == null).length;
       const lastValue = data.findLastIndex((d) => d.y != null);
       // [long, short]: the short one if the long one does not fit next to the title (phones)
-      const info =
-        missing * 2 < data.length
+      const info = !hasZero
+        ? missing * 2 < data.length
+          ? undefined
+          : ["dove manca nevica fino al suolo", "manca: neve al suolo"]
+        : missing * 2 < data.length
           ? undefined
           : data.slice(0, lastValue).every((d) => d.y != null)
             ? ["sotto il suolo per il resto del periodo", "poi sotto il suolo"]
             : ["dove manca è sotto il suolo", "a tratti sotto il suolo"];
       panels.push({
-        title: "Zero termico",
+        title: !hasZero
+          ? "Quota neve"
+          : hasSnowLimit
+            ? "Zero termico e quota neve"
+            : "Zero termico",
         unit: "m",
         kind: "line",
-        color: "#0b7285",
+        color: hasZero ? "#0b7285" : SNOW_BAR,
+        dashed: !hasZero, // ICON-2I RUC: only the snowfall limit, drawn like in the other models
         data,
         info,
+        // second line on the same scale; `wet` tells the steps with precipitation
+        snowLimit: hasZero && hasSnowLimit ? { data: limit, color: SNOW_BAR } : null,
+        wetAt: (d, j, arr) => wet(d.x, j > 0 ? arr[j - 1].x : (from ?? 0)),
         dec: 0,
         grid: 250, // a line every 250 m, or every 500, 1000... with wide ranges
         span: 1000, // at least 1000 m on the axis: a few values (freezing level mostly below the ground) do not look broken
-        tip: () => "Zero termico",
+        tip: () => (hasZero ? "Zero termico" : "Quota neve"),
+        // tooltip: "Zero termico 1850 m · quota neve 1550 m", or "neve fino al suolo" where the limit is missing
+        extra: hasZero && hasSnowLimit
+          ? (d, b) =>
+              d.y2 != null
+                ? ` · quota neve ${b(fmt(d.y2, 0))} m`
+                : " · neve fino al suolo"
+          : !hasZero
+            ? (d) => (d.y == null ? " (neve fino al suolo)" : "")
+            : null,
       });
     }
     if (V.u10 && V.v10) {
@@ -9380,7 +9423,8 @@
             : ""; // map accumulation (if chosen) and total since the start
       const snow =
         p.kind === "bar" && d.snow >= 0.05 ? ` (${b(fmt(d.snow, 1))} cm)` : ""; // snow, as in the title
-      return `${b(fmt(d.y, p.dec))} ${p.unit}${span && p.kind === "bar" ? ` in ${d.b - d.a}h` : ""}${snow}${extra}`;
+      const more = p.extra ? p.extra(d, b) : ""; // second line of the panel (snowfall limit)
+      return `${b(fmt(d.y, p.dec))} ${p.unit}${span && p.kind === "bar" ? ` in ${d.b - d.a}h` : ""}${snow}${extra}${more}`;
     };
     const pin =
       exportW && chartPin != null && steps.includes(chartPin) ? chartPin : null;
@@ -9429,7 +9473,9 @@
     // scale of each panel (ends and axis numbers), before drawing: the width of the numbers is needed
     const tickText = (t) => fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0);
     for (const p of panels) {
-      const vals = p.data.map((d) => d.y).filter((y) => y != null);
+      const vals = p.data
+        .flatMap((d) => [d.y, d.y2])
+        .filter((y) => y != null);
       let lo = p.kind === "bar" ? 0 : Math.min(...vals),
         hi = Math.max(p.min ?? -Infinity, ...vals);
       if (p.zero) {
@@ -9503,6 +9549,36 @@
       p.top = top;
       p.bot = bot;
       const pd = pin != null ? valueAt(p, pin) : null;
+      // snowfall limit: solid where the step ending there has precipitation (p.wetAt), dashed and faint where it is dry
+      const drawLimit = (data, color) => {
+        const runs = []; // [wet, path]
+        data.forEach((d, j) => {
+          const prev = data[j - 1];
+          if (d.y == null) return;
+          if (prev?.y == null) {
+            // isolated value: a dot (a line of a single point is invisible)
+            if (data[j + 1]?.y == null)
+              svg.push(
+                `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="2.5" fill="${color}"/>`,
+              );
+            return;
+          }
+          const w = p.wetAt(d, j, data);
+          const seg = `L${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
+          const last = runs[runs.length - 1];
+          if (last && last[0] === w && last[2] === j - 1) {
+            last[1] += seg;
+            last[2] = j;
+          } else
+            runs.push([w, `M${X(prev.x).toFixed(1)},${Y(prev.y).toFixed(1)}${seg}`, j]);
+        });
+        for (const [w, path] of runs)
+          svg.push(
+            w
+              ? `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`
+              : `<path d="${path}" fill="none" stroke="${color}" stroke-opacity="0.6" stroke-width="1.5" stroke-dasharray="4 3" stroke-linejoin="round"/>`,
+          );
+      };
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
         `<text class="ch-title" x="0" y="${top - 20}">${p.title}<tspan class="ch-note" dx="4">(${p.unit})${p.note ? " · " + p.note : ""}</tspan></text>`,
@@ -9588,6 +9664,11 @@
             `<text x="${f.x.toFixed(1)}" y="${f.y.toFixed(1)}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10" fill="${SNOW_BAR}">\u2744\uFE0E</text>`,
           );
         if (accLine) svg.push(accLine);
+      } else if (p.dashed) {
+        // only the snowfall limit (ICON-2I RUC): drawn like the second line of the other models
+        drawLimit(p.data, p.color, p);
+        if (pd && pd.y != null)
+          p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y).toFixed(1)}" r="4" fill="${p.color}"/>`;
       } else {
         let path = "",
           pen = false;
@@ -9608,8 +9689,13 @@
         svg.push(
           `<path d="${path}" fill="none" stroke="${p.color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
         );
+        if (p.snowLimit) drawLimit(p.snowLimit.data, p.snowLimit.color, p);
         if (pd && pd.y != null)
           p.pinDot = `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y).toFixed(1)}" r="4" fill="${p.color}"/>`;
+        if (pd && pd.y2 != null)
+          p.pinDot =
+            (p.pinDot || "") +
+            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Y(pd.y2).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
       }
       if (p.arrows) {
         // arrows pointing where the wind goes, one every ~22 px
@@ -9780,9 +9866,14 @@
       pinDots.innerHTML = panels
         .map((p) => {
           const d = p.kind === "line" ? valueAt(p, chartPin) : null;
-          return d && d.y != null
-            ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(d.y).toFixed(1)}" r="4" fill="${p.color}"/>`
-            : "";
+          return (
+            (d && d.y != null
+              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(d.y).toFixed(1)}" r="4" fill="${p.color}"/>`
+              : "") +
+            (d && d.y2 != null
+              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.Y(d.y2).toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`
+              : "")
+          );
         })
         .join("");
     };

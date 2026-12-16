@@ -463,6 +463,25 @@ def test_series_temperature_on_regular_grid(tmp_path):
     assert d["vars"]["tp"]["values"] == [2.0] and d["vars"]["t850"]["values"] == [-4.0]
 
 
+
+def test_series_snow_limit_with_freezing_level(tmp_path):
+    """Snowfall limit (ICON models): in the meteogram next to the freezing level, on the same regular grid, in metres
+    rounded to 10 m; missing values (snow down to the ground) stay null."""
+    from app import series
+    store = Store(data_dir=tmp_path, bbox=BOX)
+    g = dict(lat0=42, lon0=4, dlat=0.02, dlon=0.028)
+    store.save("icon-ch2", "2026111606", "tp", 3, Field(values=np.full((351, 465), 2.0, np.float32), **g))
+    store.save("icon-ch2", "2026111606", "hzero", 3, Field(values=np.full((351, 465), 1850.0, np.float32), **g))
+    limit = np.full((351, 465), 1553.0, np.float32)
+    limit[:100] = np.nan  # southern rows: snow down to the ground
+    store.save("icon-ch2", "2026111606", "snowlmt", 3, Field(values=limit, **g))
+    grids, tiles = series.build_tiles(store, "icon-ch2", "2026111606")
+    assert set(tiles[("smooth", 0, 0)]["vars"]) == {"hzero", "snowlmt"}
+    d = series.point_series(store, "icon-ch2", "2026111606", 45.95, 7.0)
+    assert d["vars"]["hzero"]["values"] == [1850.0] and d["vars"]["snowlmt"]["values"] == [1550.0]
+    assert series.point_series(store, "icon-ch2", "2026111606", 42.5, 7.0)["vars"]["snowlmt"]["values"] == [None]
+
+
 def test_synoptic_chart_own_area_combined_entry(client):
     """500 hPa geopotential and pressure: combined entry, Atlantic-Europe area, GFS, ECMWF and their median."""
     vs = {v["id"]: v for v in client.get("/api/meta").json()["variables"]}

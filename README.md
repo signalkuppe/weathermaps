@@ -85,6 +85,9 @@ ICON-CH1, ICON-CH2) publish it ready-made (SNOWLMT), and only they have it. It i
 mostly where snow reaches the ground (in the mountains), and it is given even where no precipitation is forecast.
 Computing it for GFS, ECMWF and AIFS from their pressure levels was tried and dropped: checked against ICON-2I it came
 out 300–400 m too low above about 2000 m, with no levels between 850 and 700 hPa.
+In the meteogram it shares the freezing-level panel ("Zero termico e quota neve", same metre scale): a violet line,
+solid where the model gives precipitation in the step, dashed and faint where it is dry. ICON-2I RUC, without a
+freezing level, shows the snowfall limit alone.
 
 For each model **only the latest complete run** is shown. While the next run is coming out, the page shows
 its progress ("12Z in arrivo · 20/56 passi", i.e. "12Z incoming · 20/56 steps"); once complete it replaces the
