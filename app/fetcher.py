@@ -234,8 +234,13 @@ def _update(model_id: str, store: Store, now: datetime | None) -> dict:
             # Without this check the previous run would be downloaded again in full at every round.
             if any(r > rid and is_complete(store, model_id, r) for r in store.runs(model_id)):
                 continue
-            for var in variables.REGISTRY.values():
+            # the fixed fields (terrain) last: they wait for the others (see below)
+            for var in sorted(variables.REGISTRY.values(), key=lambda v: bool(v.extra.get("constant"))):
                 if model_id not in var.selectors:
+                    continue
+                # terrain (fixed): only once the run's other fields are complete, so it never starts a run that is not
+                # published yet (ICON-2I RUC takes ICON-2I's, ICON-CH the grid constants: both exist before the run)
+                if var.extra.get("constant") and not is_complete(store, model_id, rid):
                     continue
                 todo = [s for s in steps_for(var, model_id) if not store.has(model_id, rid, var.id, s)]
                 got = 0

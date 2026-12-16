@@ -89,14 +89,14 @@ In the meteogram it shares the freezing-level panel ("Zero termico e quota neve"
 solid where the model gives precipitation in the step, dashed and faint where it is dry, read in the map cell like the
 precipitation. Where it is missing the tooltip says "neve fino al suolo" only if the step gives precipitation mostly as
 snow, otherwise "quota neve non disponibile". ICON-2I RUC, without a freezing level, shows the snowfall limit alone.
-Where a level is below the ground (no value from the model) the line does not break: it rests on a grey line at the
-model terrain height of the point ("suolo del modello"), as a thin dotted line, and the tooltip says "sotto il suolo".
-The models smooth the relief (on the Grigna, 2410 m, the 2 km cell is at about 1700 m), so the real height of the
-point, read from the Mapbox terrain tiles, is drawn too as a dashed line ("quota reale") when it differs by 100 m or
-more. Both are drawn only when a level is missing or within 500 m of the model ground (in the plains they would squash
-the lines). The model terrain (`orog`, hidden) is downloaded once per run: GFS HGT at the surface, ICON HSURF
-(ICON-2I RUC takes ICON-2I's, same grid; ICON-CH from the grid constants, cached by grid). It does not hold back a
-run: without it the line breaks.
+Where a level is below the ground (no value from the model, or below the model terrain, which GFS keeps
+extrapolating) the line does not break: the height axis starts at the model terrain of the point ("suolo del modello",
+a grey line at the bottom of the panel) and the line runs along it, thin and dotted, while the tooltip says "sotto il
+suolo". The models smooth the relief (on the Grigna, 2410 m, the 2 km cell is at about 1800 m): the levels are relative
+to the model ground. This is done only when a level is missing or within 500 m of the model ground; in the plains the
+axis stays as before. The model terrain (`orog`, hidden) is downloaded once per run, after the other fields: GFS HGT at
+the surface, ICON HSURF (ICON-2I RUC takes ICON-2I's, same grid; ICON-CH from the grid constants, cached by grid). It
+does not hold back a run: without it the line breaks.
 
 For each model **only the latest complete run** is shown. While the next run is coming out, the page shows
 its progress ("12Z in arrivo · 20/56 passi", i.e. "12Z incoming · 20/56 steps"); once complete it replaces the

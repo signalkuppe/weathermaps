@@ -6894,42 +6894,6 @@
     model: $("chart-model"),
     close: $("chart-close"),
   };
-  /** Real ground height (m) at a point from the Mapbox terrain tiles (terrain-dem, ~20 m at zoom 13), for the
-   *  meteogram: the models smooth the relief. null without a Mapbox token or if the tile cannot be read. */
-  const realHeights = new Map();
-  async function realHeight(lat, lon) {
-    const token = meta?.mapbox_token;
-    if (!token || typeof createImageBitmap !== "function") return null;
-    const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
-    if (realHeights.has(key)) return realHeights.get(key);
-    try {
-      const z = 13,
-        n = 2 ** z,
-        fx = ((lon + 180) / 360) * n,
-        r = (lat * Math.PI) / 180,
-        fy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n,
-        tx = Math.floor(fx),
-        ty = Math.floor(fy);
-      const res = await fetch(
-        `https://api.mapbox.com/v4/mapbox.mapbox-terrain-dem-v1/${z}/${tx}/${ty}.pngraw?access_token=${token}`,
-      );
-      if (!res.ok) return null;
-      const img = await createImageBitmap(await res.blob());
-      const cv = document.createElement("canvas");
-      cv.width = img.width;
-      cv.height = img.height;
-      const ctx = cv.getContext("2d", { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0);
-      const px = Math.min(img.width - 1, Math.floor((fx - tx) * img.width)),
-        py = Math.min(img.height - 1, Math.floor((fy - ty) * img.height));
-      const [R, G, B] = ctx.getImageData(px, py, 1, 1).data;
-      const h = Math.round(-10000 + (R * 65536 + G * 256 + B) * 0.1);
-      realHeights.set(key, h);
-      return h;
-    } catch {
-      return null;
-    }
-  }
   let chartData = null;
   let chartContext = null;
   let chartPin = null; // time (step) of the point card open with a click or a tap: it goes into the shared image
@@ -7402,12 +7366,6 @@
         until: request.until,
       };
       drawChart();
-      // real height of the point from the Mapbox terrain (if available): redraw when it arrives
-      realHeight(lat, lon).then((h) => {
-        if (h == null || chartContext !== request || chartData?.series !== series) return;
-        chartData.realHeight = h;
-        drawChart();
-      });
     } catch (e) {
       if (chartContext !== request || !chartUi.dialog.open) return;
       const message = document.createElement("div");
@@ -9413,6 +9371,17 @@
           Math.min(...levels) - ground < 500)
           ? ground
           : null;
+      if (shownGround != null)
+        // values below the model ground (GFS goes on extrapolating them) are below the ground like the missing ones:
+        // on the ground line, "sotto il suolo" in the tooltip, out of the scale
+        data.forEach((d, j) => {
+          const prev = j > 0 ? data[j - 1].x : (from ?? 0);
+          if (d.y != null && d.y < shownGround) d.y = null;
+          if (d.y2 != null && d.y2 < shownGround) d.y2 = null;
+          const limitValue = hasZero ? d.y2 : d.y;
+          d.ground = limitValue == null && groundSnow(d.x, prev);
+          if (hasZero && hasSnowLimit) limit[j].y = d.y2;
+        });
       // mostly missing: say why, otherwise a few dots look like broken data
       const missing = data.filter((d) => d.y == null).length;
       const lastValue = data.findLastIndex((d) => d.y != null);
@@ -9444,13 +9413,6 @@
         kind: "line",
         color: hasZero ? "#0b7285" : SNOW_BAR,
         ground: shownGround,
-        // real height of the point, only with the ground line and if it differs from the model's by 100 m or more
-        real:
-          shownGround != null &&
-          chartData.realHeight != null &&
-          Math.abs(chartData.realHeight - shownGround) >= 100
-            ? chartData.realHeight
-            : null,
         dashed: !hasZero, // ICON-2I RUC: only the snowfall limit, drawn like in the other models
         data,
         info,
@@ -9577,8 +9539,7 @@
     for (const p of panels) {
       const vals = p.data
         .flatMap((d) => [d.y, d.y2])
-        .concat(p.ground != null ? [p.ground, p.ground - 100] : []) // some room below the ground
-        .concat(p.real != null ? [p.real + 100] : []) // and above the real height of the point
+        .concat(p.ground != null ? [p.ground] : []) // the axis starts at the model ground
         .filter((y) => y != null);
       let lo = p.kind === "bar" ? 0 : Math.min(...vals),
         hi = Math.max(p.min ?? -Infinity, ...vals);
@@ -9623,6 +9584,11 @@
         const ticks = [];
         for (let t = a; t <= b + 1e-9; t += step) ticks.push(t);
         p.scale = { ticks, lo: a, hi: b, every };
+        if (p.ground != null && p.ground > a) {
+          // the axis starts at the model ground: what is below it is underground for the model
+          p.scale.lo = p.ground;
+          p.scale.ticks = ticks.filter((t) => t > p.ground);
+        }
         continue;
       }
       const ticks = niceTicks(lo, hi);
@@ -9664,35 +9630,38 @@
               y: d.y == null ? p.ground : Math.max(d.y, p.ground),
               under: d.y == null,
             }));
+      // pixel height of a point: on the ground the lines are lifted a little (lift px) so they do not overlap
+      const yPx = (d, lift) => (d.under ? Y(p.ground) - lift : Y(d.y));
       // line of the freezing-level panel by segments: along the ground (missing value) thin and dotted; the snowfall
       // limit (limit = true) solid where the step ending there has precipitation (p.wetAt), dashed and faint where dry
       const drawLine = (raw, color, limit) => {
         const data = atGround(raw);
+        const lift = limit || p.dashed ? 2.5 : 5;
         const runs = []; // [style, path, last index]
         data.forEach((d, j) => {
-          const prev = data[j - 1];
+          const prev = data[j - 1],
+            next = data[j + 1];
           if (d.y == null) return;
-          if (prev?.y == null) {
-            // isolated value: a dot (a line of a single point is invisible)
-            if (data[j + 1]?.y == null)
-              svg.push(
-                `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="2.5" fill="${color}"/>`,
-              );
-            return;
-          }
+          // single value from the model between missing ones (or between points on the ground): a dot, otherwise
+          // it is invisible or looks like part of the dotted line
+          if (!d.under && (prev?.y == null || prev.under) && (next?.y == null || next.under))
+            svg.push(
+              `<circle cx="${X(d.x).toFixed(1)}" cy="${Y(d.y).toFixed(1)}" r="2.5" fill="${color}"/>`,
+            );
+          if (prev?.y == null) return;
           const style =
             d.under || prev.under
               ? "ground"
               : !limit || p.wetAt(d, j, data)
                 ? "solid"
                 : "dry";
-          const seg = `L${X(d.x).toFixed(1)},${Y(d.y).toFixed(1)}`;
+          const seg = `L${X(d.x).toFixed(1)},${yPx(d, lift).toFixed(1)}`;
           const last = runs[runs.length - 1];
           if (last && last[0] === style && last[2] === j - 1) {
             last[1] += seg;
             last[2] = j;
           } else
-            runs.push([style, `M${X(prev.x).toFixed(1)},${Y(prev.y).toFixed(1)}${seg}`, j]);
+            runs.push([style, `M${X(prev.x).toFixed(1)},${yPx(prev, lift).toFixed(1)}${seg}`, j]);
         });
         const attrs = {
           solid: 'stroke-width="2" stroke-linecap="round"',
@@ -9706,21 +9675,16 @@
       };
       const drawLimit = (raw, color) => drawLine(raw, color, true);
       if (p.ground != null && p.kind === "line") {
-        // model terrain: a grey line with its height (no fill); the real height of the point (Mapbox terrain), when
-        // known and different, as a dashed line: the model smooths the relief (Grigna 2410 m, model cell 1700 m)
+        // model terrain: the bottom of the axis, a grey line with its height. The model smooths the relief (Grigna
+        // 2410 m, model cell about 1800 m): the levels are relative to its ground
         const gy = Y(p.ground);
         svg.push(
           `<line x1="${L}" x2="${L + pw}" y1="${gy.toFixed(1)}" y2="${gy.toFixed(1)}" stroke="#868e96" stroke-width="1.5"/>`,
-          `<text class="ch-tick" x="${L + 4}" y="${(gy - 3).toFixed(1)}" fill="#495057">suolo del modello ${fmt(p.ground, 0)} m</text>`,
         );
-        if (p.real != null) {
-          const ry = Y(p.real),
-            above = ry < gy; // label on the side away from the other line
-          svg.push(
-            `<line x1="${L}" x2="${L + pw}" y1="${ry.toFixed(1)}" y2="${ry.toFixed(1)}" stroke="#868e96" stroke-width="1" stroke-dasharray="5 3"/>`,
-            `<text class="ch-tick" x="${L + pw - 4}" y="${(above ? ry - 3 : ry + 11).toFixed(1)}" text-anchor="end" fill="#495057">quota reale ${fmt(p.real, 0)} m</text>`,
-          );
-        }
+        // labels over everything (grid and curves), with a white halo: pushed at the end of the panel
+        p.groundLabels = [
+          `<text class="ch-tick" x="${L + 4}" y="${(gy - 10).toFixed(1)}" fill="#495057" stroke="#fff" stroke-width="3" paint-order="stroke">suolo del modello ${fmt(p.ground, 0)} m</text>`,
+        ];
       }
       // the unit after a fixed 4 px, not after a space: Safari can draw "(°C)" with another font and a wider space
       svg.push(
@@ -9856,6 +9820,7 @@
           );
         });
       }
+      if (p.groundLabels) svg.push(...p.groundLabels);
       if (p.info) {
         // notice next to the title, like the chart notices (amber). Widths estimated from the characters: title
         // 12.5 px bold ~7.3 px, unit 11.5 px ~6.3 px, box text 11.5 px ~6.2 px
