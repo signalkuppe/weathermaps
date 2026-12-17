@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.3.1
+
+- Meteogramma: la quota del suolo del modello è sempre scritta accanto al titolo del riquadro dello zero termico, anche nelle valli dove zero termico e quota neve restano molto più in alto (per esempio a Sondrio).
+
 ## v1.3.0
 
 - Ensemble GFS: dal menu in alto si può scegliere anche zero termico e pioggia, al posto di temperatura e pioggia. Ci sono tutti gli scenari, la media, il controllo e la corsa ufficiale. Per ECMWF e AIFS la scelta non è disponibile, perché i loro ensemble non pubblicano lo zero termico.
