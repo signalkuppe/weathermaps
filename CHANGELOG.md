@@ -3,6 +3,11 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.3.2
+
+- Multimodel: il grafico non si blocca più quando uno dei modelli non ha valori nel punto scelto; quel modello viene semplicemente escluso.
+- Ensemble: un link con lo zero termico ora si apre sullo zero termico invece che sulla temperatura.
+
 ## v1.3.1
 
 - Meteogramma: la quota del suolo del modello è sempre scritta accanto al titolo del riquadro dello zero termico, anche nelle valli dove zero termico e quota neve restano molto più in alto (per esempio a Sondrio).
