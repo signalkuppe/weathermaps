@@ -8704,6 +8704,7 @@
         };
         // the outputs inside the period, plus the values interpolated at its two ends (the models' steps differ)
         const clip = (src) => {
+          if (!src.length) return []; // no value from this model (e.g. 850 hPa missing in the whole run)
           const first = src[0][0],
             last = src[src.length - 1][0];
           const atSrc = (h) => {
