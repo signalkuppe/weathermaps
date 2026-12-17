@@ -9626,6 +9626,9 @@
         kind: "line",
         color: hasZero ? "#0b7285" : SNOW_BAR,
         ground: shownGround,
+        // model ground height in the title line even when the band is hidden (valleys with high levels: Sondrio)
+        // (not with a notice: both sit at the right of the title)
+        groundLabel: shownGround ?? (info ? null : ground),
         dashed: !hasZero, // ICON-2I RUC: only the snowfall limit, drawn like in the other models
         data,
         info,
@@ -9901,15 +9904,15 @@
           );
       };
       const drawLimit = (raw, color) => drawLine(raw, color, true);
-      if (p.ground != null && p.kind === "line")
+      if (p.groundLabel != null && p.kind === "line")
         // model terrain: the axis starts there, its height is the first number. The
         // model smooths the relief (Grigna 2410 m, model cell about 1800 m): the levels are relative to its ground
         // (the bottom edge of the panel is already a line): only its height, at the right of the title line
         {
           // long text if it fits after the title (widths estimated as for the notices), "suolo 1788 m" on phones
           const titleW = Math.ceil(p.title.length * 7.3 + (p.unit.length + 3) * 6.3) + 12,
-            long = `suolo del modello ${fmt(p.ground, 0)} m`,
-            text = titleW + long.length * 6.4 <= L + pw ? long : `suolo ${fmt(p.ground, 0)} m`;
+            long = `suolo del modello ${fmt(p.groundLabel, 0)} m`,
+            text = titleW + long.length * 6.4 <= L + pw ? long : `suolo ${fmt(p.groundLabel, 0)} m`;
           svg.push(
             `<text class="ch-tick" x="${L + pw}" y="${top - 20}" text-anchor="end">${text}</text>`,
           );
