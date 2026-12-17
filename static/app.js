@@ -1642,6 +1642,7 @@
       "chartStep",
       "chartFrom",
       "chartEns",
+      "chartEnsVar",
       "chartMulti",
       "chartFam",
       "chartMods",
