@@ -3387,6 +3387,12 @@ body.radar-mode .badge-radar #radar-slider {
   #chart-details .cd-long {
     display: none;
   }
+  /* run and period on their own line right under the place, before the controls: they do not move when the median's
+     model picker appears or disappears next to the model menu */
+  #chart-details {
+    order: -1;
+    flex-basis: 100%;
+  }
 }
 .chart-sub {
   font-size: 12px;
