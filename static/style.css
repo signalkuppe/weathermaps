@@ -3392,6 +3392,7 @@ body.radar-mode .badge-radar #radar-slider {
   #chart-details {
     order: -1;
     flex-basis: 100%;
+    margin-bottom: 8px; /* with the row gap, 14px above the menus: the line stays with the title */
   }
   .chart-sub {
     margin-top: 2px; /* the line reads as the place's subtitle */
