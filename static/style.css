@@ -3393,6 +3393,9 @@ body.radar-mode .badge-radar #radar-slider {
     order: -1;
     flex-basis: 100%;
   }
+  .chart-sub {
+    margin-top: 2px; /* the line reads as the place's subtitle */
+  }
 }
 .chart-sub {
   font-size: 12px;
