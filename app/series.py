@@ -2,10 +2,10 @@
 
 Two grids, each split into tiles of cells (`layers`):
 
-- "native": precipitation, snow and snowfall limit in the nearest model cell, on the same grid as the map. Chart and map tooltip
+- "native": precipitation, snow and snowfall limit (and the freezing level, high resolution) in the nearest model cell, on the same grid as the map. Chart and map tooltip
   read the same cell and give the same number (in the mountains precipitation and snow change a lot within a few
   km, and a point of another grid 2-3 km away easily ended up on another slope).
-- "smooth": temperature at 850 hPa, freezing level and wind, which change smoothly, on a regular grid of 0.1°
+- "smooth": temperature at 850 hPa, wind and (global models) freezing level, which change smoothly, on a regular grid of 0.1°
   (interpolated, global models) or 0.05° (nearest cell, high resolution): on the model grid they would weigh twice
   as much as precipitation without changing the chart, and the static site must stay under 1 GB.
 
@@ -34,6 +34,10 @@ GRID_KEYS = ("lat0", "lon0", "dlat", "dlon", "ny", "nx")
 # in the map cell; the others on the regular grid. The snowfall limit too: in the valleys a cell a few km away gave
 # a value hundreds of metres different from the map, or none
 NATIVE = ("tp", "sf", "snowlmt", "orog")
+# high resolution: the freezing level too. The nearest 0.05° cell can be up to ~3 km away, on a slope 700 m higher
+# than the place: there the freezing level was often below that cell's ground (missing), and the meteogram said
+# "sotto il suolo" next to a snowfall limit of 1180 m, with the place's ground at 836 m (Concenedo, ICON-CH1)
+NATIVE_FINE = NATIVE + ("hzero",)
 DSTEP = 0.1  # regular grid of the global models (GFS, ECMWF IFS and AIFS; the 0.1° too): interpolated
 FINE_DSTEP = 0.05  # high resolution: nearest cell (mountain peaks are kept)
 COARSE = {"gfs", "ecmwf", "ecmwf-hres", "aifs"}
@@ -72,6 +76,11 @@ def _on_grid(values: np.ndarray, g: dict, grid: dict) -> np.ndarray:
     return out
 
 
+def native_fields(model: str) -> tuple[str, ...]:
+    """Fields read in the map cell: those of the place itself (ground, snowfall limit), not of a cell nearby."""
+    return NATIVE if model in COARSE else NATIVE_FINE
+
+
 def native_grid(store: Store, model: str, run: str) -> dict | None:
     """The model grid in this run (the precipitation one, the main map field)."""
     for var in NATIVE:
@@ -105,9 +114,10 @@ def layers(store: Store, model: str, run: str) -> dict[str, tuple[dict, tuple[st
     """The series grids of a run and the fields of each: {name: (grid, fields)}."""
     out = {}
     g = native_grid(store, model, run)
+    native = native_fields(model)
     if g:
-        out["native"] = (g, NATIVE)
-    out["smooth"] = (smooth_grid(store, model), tuple(v for v in SCALE if v not in NATIVE))
+        out["native"] = (g, native)
+    out["smooth"] = (smooth_grid(store, model), tuple(v for v in SCALE if v not in native))
     return out
 
 
