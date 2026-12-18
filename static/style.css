@@ -3371,31 +3371,25 @@ body.radar-mode .badge-radar #radar-slider {
 .chart-sub {
   grid-column: 1 / -1;
   grid-row: 2;
-  margin-top: 8px;
+  margin-top: 2px; /* the run line right below reads as the place's subtitle */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 10px;
   min-width: 0;
 }
+/* run and period on their own line right under the place, before the controls: they do not move when the median's
+   model picker appears or disappears next to the model menu */
 #chart-details {
-  flex: 0 1 auto;
+  order: -1;
+  flex: 1 0 100%;
   min-width: 0;
   overflow-wrap: anywhere;
+  margin-bottom: 8px; /* with the row gap, 14px above the menus: the line stays with the title */
 }
 @media (max-width: 600px) {
   #chart-details .cd-long {
     display: none;
-  }
-  /* run and period on their own line right under the place, before the controls: they do not move when the median's
-     model picker appears or disappears next to the model menu */
-  #chart-details {
-    order: -1;
-    flex-basis: 100%;
-    margin-bottom: 8px; /* with the row gap, 14px above the menus: the line stays with the title */
-  }
-  .chart-sub {
-    margin-top: 2px; /* the line reads as the place's subtitle */
   }
 }
 .chart-sub {
