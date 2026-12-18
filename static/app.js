@@ -7249,10 +7249,11 @@
     else params.delete("chartEnsVar");
     if (chartContext.multi) params.set("chartMulti", chartContext.multi);
     else params.delete("chartMulti");
-    if (chartContext.multi && chartContext.family)
+    const picking = chartContext.multi || medianPick();
+    if (picking && chartContext.family)
       params.set("chartFam", chartContext.family);
     else params.delete("chartFam");
-    if (chartContext.multi && chartContext.models)
+    if (picking && chartContext.models)
       params.set("chartMods", chartContext.models.join(","));
     else params.delete("chartMods");
     if (chartContext.sounding)
@@ -7347,15 +7348,19 @@
       ensemble = false, // GFS ensemble spaghetti (synoptic chart) instead of the meteogram
       ensField = "t850", // with ensemble: the upper panel, "t850" or "hzero" (only where it is published, GFS)
       multi = null, // "tp" (accumulated) or "t850": all models and the median compared
-      family = null, // with multi: only a group ("ecmwf", "gfs", "lam"), see MULTI_GROUPS
-      models = null, // with multi: the models ticked one by one (ids), instead of all or a family
+      // with multi, or with the median's meteogram: only a group ("ecmwf", "gfs", "lam"), see MULTI_GROUPS, or the
+      // models ticked one by one (ids), instead of all. Not given (opened from the map): the choice saved on the device
+      family,
+      models,
     } = {},
   ) {
     chartUi.title.textContent = p.name;
+    if (!multi && !ensemble && family === undefined && models === undefined)
+      ({ family, models } = savedPick(MEDIAN_KEY));
     // model comparison: no model choice, in its place Precipitazione / T 850 hPa
     chartUi.model.hidden = !!multi;
     chartUi.multi.hidden = !multi;
-    chartUi.pick.hidden = !multi;
+    chartUi.pick.hidden = !multi && !(model === "mean" && !ensemble);
     openMultiMenu(false);
     chartUi.sounding.hidden = true;
     chartUi.ensField.hidden = !ensemble || !!multi;
@@ -7404,6 +7409,8 @@
           run: run || (model === state.model ? state.run : null),
           from,
           until,
+          family: family || null, // used only on the median (see medianPick)
+          models: models || null,
         };
     writeChartHash(pushHistory && !chartUi.dialog.open);
     if (!chartUi.dialog.open) chartUi.dialog.showModal();
@@ -7458,7 +7465,8 @@
     chartUi.warn.replaceChildren(details);
     chartUi.warn.hidden = false;
   }
-  async function loadChart(model, selectedRun) {
+  /** `keep`: the chart on screen stays until the new one is ready (median's models changed: no flash at every tick). */
+  async function loadChart(model, selectedRun, { keep = false } = {}) {
     if (!chartContext) return;
     if (chartContext.multi) return loadMulti();
     if (chartContext.sounding) return loadSounding();
@@ -7527,14 +7535,36 @@
       ? `${cycle(run)} · ${period}`
       : "Nessuna corsa disponibile";
     chartUi.warn.hidden = true;
-    chartUi.body.innerHTML =
-      '<div class="chart-empty">Carico il meteogramma…</div>';
-    chartData = null;
+    // the median: which models go in it (all = the published median, otherwise recomputed here from their meteograms)
+    const median = medianPick();
+    chartUi.pick.hidden = !median;
+    if (!median) openMultiMenu(false);
+    const all = median ? medianCandidates() : [];
+    const chosen = !median
+      ? null
+      : request.models
+        ? all.filter((m) => request.models.includes(m.id))
+        : request.family
+          ? all.filter(MULTI_GROUPS[request.family].has)
+          : null;
+    if (median) {
+      chartUi.models.setAttribute("aria-label", "Modelli della mediana");
+      fillMultiMenu(all, chosen || all, request.family, request.models);
+    }
+    if (keep && chartData) clearChartPin();
+    else {
+      chartUi.body.innerHTML =
+        '<div class="chart-empty">Carico il meteogramma…</div>';
+      chartData = null;
+    }
     chartPin = null;
     try {
       if (!run) throw new Error("nessuna corsa disponibile");
+      if (chosen && !chosen.length) throw new Error("spunta almeno un modello");
       const { lat, lon } = request.place;
-      const series = await getSeries(model, run, lat, lon);
+      const series = chosen
+        ? await medianSeries(chosen.map((m) => m.id), run, lat, lon)
+        : await getSeries(model, run, lat, lon);
       if (chartContext !== request || !chartUi.dialog.open) return;
       // no value at the point (e.g. while the model is updating): notice instead of an empty chart
       const hasData = Object.values(series.vars || {}).some((v) =>
@@ -7542,13 +7572,20 @@
       );
       if (!hasData) throw new Error("nessun dato in questo punto");
       chartUi.warn.hidden = true;
-      chartPointWarning(series, request, model, run);
+      // a median of some models differs from the map's (all of them) by design: no warning
+      if (!chosen) chartPointWarning(series, request, model, run);
       chartData = {
         series,
         model,
         run,
         from: request.from,
         until: request.until,
+        // the median's models, for the shared image: "base ECMWF", "5 modelli"
+        pick: !chosen
+          ? null
+          : request.models
+            ? `${chosen.length} ${chosen.length === 1 ? "modello" : "modelli"}`
+            : MULTI_GROUPS[request.family].text,
       };
       drawChart();
     } catch (e) {
@@ -7556,7 +7593,10 @@
       const message = document.createElement("div");
       message.className = "chart-empty";
       // with a new run incoming the reason is almost always the update: say so clearly
-      message.textContent = (runs[model] || []).some((r) => r.incoming)
+      chartData = null;
+      message.textContent = chosen && !chosen.length
+        ? "Spunta almeno un modello."
+        : (runs[model] || []).some((r) => r.incoming)
         ? "Il modello si sta aggiornando: il meteogramma sarà disponibile fra poco, appena la nuova corsa è completa."
         : `Meteogramma non disponibile: ${e.message}`;
       chartUi.body.replaceChildren(message);
@@ -7615,18 +7655,26 @@
   // the models chosen in the comparison, kept in the browser for the next time it is opened from the map; a link
   // goes by what it says and does not change the saved choice
   const MULTI_KEY = "weathermaps.multi.v1";
-  function saveMulti() {
+  // the median's meteogram has its own choice (Multimodel and median are different uses)
+  const MEDIAN_KEY = "weathermaps.median.v1";
+  function savePick() {
     const { family, models } = chartContext;
     if (models && !models.length) return; // no tick left: an empty chart is not worth finding again
     try {
-      localStorage.setItem(MULTI_KEY, JSON.stringify({ family, models }));
+      localStorage.setItem(
+        chartContext.multi ? MULTI_KEY : MEDIAN_KEY,
+        JSON.stringify({ family, models }),
+      );
     } catch {
       /* storage unavailable */
     }
   }
   function savedMulti() {
+    return savedPick(MULTI_KEY);
+  }
+  function savedPick(key) {
     try {
-      const d = JSON.parse(localStorage.getItem(MULTI_KEY) || "null");
+      const d = JSON.parse(localStorage.getItem(key) || "null");
       if (typeof d?.family === "string" && Object.hasOwn(MULTI_GROUPS, d.family))
         return { family: d.family };
       const ids = Array.isArray(d?.models)
@@ -7641,22 +7689,31 @@
   // a ready-made group: the choice is complete, the menu closes
   chartUi.groups.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-f]");
-    if (!b || !chartContext?.multi) return;
+    if (!b || !(chartContext?.multi || medianPick())) return;
     chartContext.family = b.dataset.f || null;
     chartContext.models = null;
     openMultiMenu(false);
     chartUi.family.focus();
-    saveMulti();
-    loadMulti({ keep: true });
+    savePick();
+    reloadPick();
   });
+  /** Chart again with the models chosen in the menu: the comparison, or the median's meteogram. */
+  function reloadPick() {
+    if (chartContext.multi) loadMulti({ keep: true });
+    else loadChart("mean", chartContext.run, { keep: true });
+  }
   // a tick: the ticked models; if they are exactly all or one group, back to that choice in the menu.
   // The menu stays open, to tick several in a row
   chartUi.checks.addEventListener("change", () => {
-    if (!chartContext?.multi) return;
+    if (!(chartContext?.multi || medianPick())) return;
     const ids = [...chartUi.checks.querySelectorAll("input:checked")].map(
       (i) => i.value,
     );
-    const all = multiCandidates(chartContext.multi).map((m) => m.id);
+    const all = (
+      chartContext.multi
+        ? multiCandidates(chartContext.multi)
+        : medianCandidates()
+    ).map((m) => m.id);
     const same = (list) =>
       list.length === ids.length && list.every((id) => ids.includes(id));
     const fam = Object.keys(MULTI_GROUPS).find((f) =>
@@ -7668,8 +7725,8 @@
     );
     chartContext.family = fam || null;
     chartContext.models = fam || same(all) ? null : ids;
-    saveMulti();
-    loadMulti({ keep: true });
+    savePick();
+    reloadPick();
   });
   chartUi.multi.addEventListener("click", (e) => {
     const b = e.target.closest("button[data-v]");
@@ -7700,6 +7757,9 @@
         until: until > 0 ? until : ctx.until, // end before the new run: as it was
       };
     }
+    // to the median: the models chosen last time on this device
+    if (chartContext && model === "mean" && ctx?.model !== "mean")
+      Object.assign(chartContext, { family: null, models: null }, savedPick(MEDIAN_KEY));
     loadChart(model);
   });
   chartUi.dialog.addEventListener("close", () => {
@@ -7769,7 +7829,7 @@
     const subtitle =
       chartData.ensemble || chartData.multi || chartData.sounding
         ? chartUi.details.textContent // already says "Ensemble GFS/ECMWF/AIFS" or "Modelli a confronto"
-        : `${meta.models.find((entry) => entry.id === model)?.label || model} · ${chartUi.details.textContent}`;
+        : `${meta.models.find((entry) => entry.id === model)?.label || model}${chartData.pick ? ` · ${chartData.pick}` : ""} · ${chartUi.details.textContent}`;
     // 4:5 portrait image (2160 × 2700 px): full format on Instagram, whole in chats; the panels stretch.
     // Drawn on 800 × 1000 points scaled up 2.7 times: texts smaller than in the page on the phone and taller panels,
     // so the axes get the same steps as on screen (on 600 × 750 the texts looked big and the steps doubled; on 1080
@@ -8556,10 +8616,122 @@
         (runs[m.id] || []).some((x) => !x.incoming && x.variables?.[v]),
     );
   }
+  /** The meteogram is the median's, where its models can be chosen (not the ensemble, comparison or sounding). */
+  function medianPick() {
+    const c = chartContext;
+    return !!c && c.model === "mean" && !c.multi && !c.ensemble && !c.sounding;
+  }
+  /** Models that can go in the median's meteogram: those with a complete run, except ICON-2I RUC (a newer run of
+   *  ICON-2I: it would count the same model twice, it is left out of the published median too, app/mean.py). */
+  function medianCandidates() {
+    return meta.models.filter(
+      (m) =>
+        m.id !== "mean" &&
+        m.id !== "icon-2i-ruc" &&
+        (runs[m.id] || []).some((x) => !x.incoming),
+    );
+  }
+  const MEDIAN_ACCUM = new Set(["tp", "sf"]); // totals since the start of the run; the others are instantaneous
+  const memberSeries = new Map(); // (model, run, point) -> meteogram promise: ticking again downloads nothing
+  /** Meteogram of the median of some models at the place, in the format of getSeries, on the steps of the median's
+   *  run `run`, as app/mean.py computes it on the maps: each model with its latest complete run; precipitation and
+   *  snow as the median of what falls in each interval, summed; the other fields as the median of the values at that
+   *  time; the terrain as the median of the models' terrain. A model joins where it has the step (those started
+   *  after the median's run from their first steps); a missing total of a model every 6 hours (AIFS) is interpolated
+   *  between the two steps around it. */
+  async function medianSeries(ids, run, lat, lon) {
+    const T0 = runDate(run).getTime();
+    if (memberSeries.size > 60) memberSeries.clear();
+    const got = (
+      await Promise.all(
+        ids.map(async (id) => {
+          const r = (runs[id] || []).find((x) => !x.incoming);
+          if (!r) return null;
+          const key = `${id}|${r.run}|${lat}|${lon}`;
+          if (!memberSeries.has(key))
+            memberSeries.set(
+              key,
+              getSeries(id, r.run, lat, lon).catch((e) => {
+                memberSeries.delete(key);
+                throw e;
+              }),
+            );
+          try {
+            const s = await memberSeries.get(key);
+            const vars = {};
+            for (const [k, v] of Object.entries(s.vars || {}))
+              vars[k] = new Map(
+                v.steps
+                  .map((st, i) => [st, v.values[i]])
+                  .filter(([, x]) => x != null),
+              );
+            return { off: Math.round((T0 - runDate(r.run).getTime()) / 3600e3), vars };
+          } catch {
+            return null; // e.g. outside the model's domain
+          }
+        }),
+      )
+    ).filter(Boolean);
+    const median = (vals) => {
+      vals.sort((a, b) => a - b);
+      const k = vals.length >> 1;
+      return vals.length % 2 ? vals[k] : (vals[k - 1] + vals[k]) / 2;
+    };
+    // a model's total at a step: its value, or between the two around it when they are at most 6 hours apart
+    const total = (at, st) => {
+      if (st === 0) return 0;
+      if (at.has(st)) return at.get(st);
+      let a = 0,
+        b = null;
+      for (const x of at.keys()) {
+        if (x < st && x > a) a = x;
+        if (x > st && (b == null || x < b)) b = x;
+      }
+      if (st < 0 || b == null || b - a > 6 || (a > 0 && !at.has(a))) return null;
+      const va = a ? at.get(a) : 0;
+      return va + ((at.get(b) - va) * (st - a)) / (b - a);
+    };
+    const max = meta.models.find((m) => m.id === "mean")?.max_step ?? 192;
+    const steps = meta.steps.filter((s) => s > 0 && s <= max);
+    const out = { lat, lon, vars: {} };
+    for (const k of new Set(got.flatMap((m) => Object.keys(m.vars)))) {
+      const members = got.filter((m) => m.vars[k]?.size);
+      if (!members.length) continue;
+      if (k === "orog") {
+        out.vars[k] = { steps: [3], values: [median(members.map((m) => m.vars[k].values().next().value))] };
+        continue;
+      }
+      const v = { steps: [], values: [] };
+      let cum = 0,
+        last = 0;
+      for (const s of steps) {
+        const vals = [];
+        for (const m of members) {
+          const at = m.vars[k];
+          if (MEDIAN_ACCUM.has(k)) {
+            const a = m.off + last,
+              b = m.off + s;
+            if (a < 0) continue;
+            const ta = total(at, a),
+              tb = total(at, b);
+            if (ta != null && tb != null) vals.push(Math.max(0, tb - ta));
+          } else if (at.has(m.off + s)) vals.push(at.get(m.off + s));
+        }
+        if (!vals.length) continue; // no model for this step: it flows into the next one
+        if (MEDIAN_ACCUM.has(k)) {
+          cum += median(vals);
+          last = s;
+          v.values.push(cum);
+        } else v.values.push(median(vals));
+        v.steps.push(s);
+      }
+      if (v.steps.length) out.vars[k] = v;
+    }
+    return out;
+  }
   /** The menu of the compared models: the group in use and one tick per model, in its line colour. */
-  function fillMultiMenu(v, shown, family, picked) {
+  function fillMultiMenu(all, shown, family, picked) {
     const on = new Set(shown.map((m) => m.id));
-    const all = multiCandidates(v);
     const n = all.filter((m) => on.has(m.id)).length;
     const group = picked ? null : family || "";
     for (const b of chartUi.groups.querySelectorAll("button"))
@@ -8622,7 +8794,8 @@
       : family
         ? meta.models.filter(MULTI_GROUPS[family].has)
         : meta.models;
-    fillMultiMenu(v, models, family, picked);
+    chartUi.models.setAttribute("aria-label", "Modelli a confronto");
+    fillMultiMenu(multiCandidates(v), models, family, picked);
     const what =
       (v === "t850" ? "temperatura a 850 hPa" : "precipitazione cumulata") +
       (picked
