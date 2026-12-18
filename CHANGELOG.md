@@ -3,6 +3,11 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.4.0
+
+- Meteogramma della mediana: accanto al menu del modello c'è la stessa scelta dei modelli del Multimodel (Tutti i modelli, Base ECMWF, Base GFS, Solo LAM e una spunta per ogni modello). La mediana viene ricalcolata solo sui modelli scelti, e la scelta resta memorizzata sul dispositivo.
+- Meteogramma: la corsa e il periodo stanno subito sotto il nome della località e non si spostano più quando cambi modello.
+
 ## v1.3.2
 
 - Multimodel: il grafico non si blocca più quando uno dei modelli non ha valori nel punto scelto; quel modello viene semplicemente escluso.
