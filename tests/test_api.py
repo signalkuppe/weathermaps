@@ -465,9 +465,9 @@ def test_series_temperature_on_regular_grid(tmp_path):
 
 
 def test_series_snow_limit_with_freezing_level(tmp_path):
-    """Snowfall limit (ICON models): in the meteogram next to the freezing level, but in the map cell like the
-    precipitation (in the valleys the regular grid gave other values), in metres rounded to 10 m; missing values
-    (snow down to the ground) stay null."""
+    """Snowfall limit and freezing level (ICON models): in the map cell like the precipitation (in the valleys the
+    regular grid gave other values, and a freezing level below the ground of a higher cell nearby), in metres rounded
+    to 10 m; missing values (snow down to the ground) stay null."""
     from app import series
     store = Store(data_dir=tmp_path, bbox=BOX)
     g = dict(lat0=42, lon0=4, dlat=0.02, dlon=0.028)
@@ -477,8 +477,8 @@ def test_series_snow_limit_with_freezing_level(tmp_path):
     limit[:100] = np.nan  # southern rows: snow down to the ground
     store.save("icon-ch2", "2026111606", "snowlmt", 3, Field(values=limit, **g))
     grids, tiles = series.build_tiles(store, "icon-ch2", "2026111606")
-    assert set(tiles[("smooth", 0, 0)]["vars"]) == {"hzero"}
-    assert set(tiles[("native", 0, 0)]["vars"]) == {"tp", "snowlmt"}
+    assert ("smooth", 0, 0) not in tiles  # nothing left on the regular grid
+    assert set(tiles[("native", 0, 0)]["vars"]) == {"tp", "hzero", "snowlmt"}
     d = series.point_series(store, "icon-ch2", "2026111606", 45.95, 7.0)
     assert d["vars"]["hzero"]["values"] == [1850.0] and d["vars"]["snowlmt"]["values"] == [1550.0]
     assert series.point_series(store, "icon-ch2", "2026111606", 42.5, 7.0)["vars"]["snowlmt"]["values"] == [None]
