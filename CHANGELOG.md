@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.4.1
+
+- Meteogramma: nei modelli ad alta risoluzione lo zero termico ora è quello del punto scelto, come la quota neve. Prima veniva da un punto vicino, a volte su un versante molto più alto, e poteva risultare "sotto il suolo" anche con la quota neve ben sopra il terreno.
+
 ## v1.4.0
 
 - Meteogramma della mediana: accanto al menu del modello c'è la stessa scelta dei modelli del Multimodel (Tutti i modelli, Base ECMWF, Base GFS, Solo LAM e una spunta per ogni modello). La mediana viene ricalcolata solo sui modelli scelti, e la scelta resta memorizzata sul dispositivo.
