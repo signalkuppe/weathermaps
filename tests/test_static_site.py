@@ -40,6 +40,7 @@ def _fields(step: int) -> dict[str, np.ndarray]:
         "tp": tp,
         "t850": np.round(-12 + 0.3 * iy - 0.2 * ix + 0.05 * step, 1),
         "hzero": np.round(1500 + 40 * iy + 10 * ix - step, 0),
+        "t2m": np.round(3 + 0.4 * iy - 0.3 * ix + 4 * np.sin(step / 4), 1),
         "u10": np.round(np.sin(iy + step / 10) * 20, 0),
         "v10": np.round(np.cos(ix - step / 10) * 15, 0),
     }
