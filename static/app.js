@@ -7036,9 +7036,8 @@
   shareUi.close.addEventListener("click", closeShare);
 
   // ---------- meteogram of a place: the chosen model's fields over time. Always the same
-  // four (precipitation, T850, freezing level, 10 m wind with the 2 m temperature), those the model does not have are
-  // skipped. One panel per field (a second scale only on the right: precipitation accumulation, 2 m temperature, in the
-  // colour of its line), same time axis; precipitation as bars per interval,
+  // five (precipitation, T850, 2 m temperature, freezing level, 10 m wind), those the model does not have are skipped.
+  // One panel per field (never two scales on the same chart), same time axis; precipitation as bars per interval,
   // the others as lines; local time on the axis, the time shown on the map dashed, values read on hover.
   const chartUi = {
     dialog: $("chart-dialog"),
@@ -7074,7 +7073,7 @@
   const CHART_AXIS = 40; // space for the axis numbers inside the SVG, left of the chart
   const CLIM_RED = "#ef4444"; // climatology in the spaghetti
   const SNOW_BAR = "#a78bfa"; // snow part of the precipitation bars in the meteograms
-  const T2M_COLOR = "#f03e3e"; // 2 m temperature in the wind panel: red, apart from the orange of the 850 hPa one
+  const T2M_COLOR = "#f03e3e"; // 2 m temperature: red, apart from the orange of the 850 hPa one
   const OFFICIAL = "#22c55e"; // green of the official (operational) run in the spaghetti
   const CHART_MAX_PH = 280; // maximum height of a panel on screen: beyond that the curves stretch without saying more
   const CHART_R = 30; // inside the SVG, on the right: the precipitation accumulation scale and the last time on the axis
@@ -9701,6 +9700,20 @@
         grid: 1, // a line every degree, or every 2, 4... with wide ranges
         tip: () => "T 850 hPa",
       });
+    // temperature at 2 m in the map cell. The scale does not have to reach 0 °C (summer), the line at 0 is drawn when
+    // it is in range
+    if (V.t2m?.values.some((y) => y != null))
+      panels.push({
+        title: "Temperatura 2 m",
+        unit: "°C",
+        kind: "line",
+        color: T2M_COLOR,
+        data: points(V.t2m),
+        dec: 1,
+        zeroLine: true,
+        grid: 1,
+        tip: () => "T 2 m",
+      });
     // freezing level and snowfall limit (ICON models), one panel with one height scale: the snowfall limit is a dashed
     // violet line (the colour of snow in the bars), solid where the model gives precipitation in the step that ends
     // there, faint where it is dry (the model gives a snowfall limit even with clear skies). The model gives no value
@@ -9842,16 +9855,11 @@
           v = V.v10.values[i];
         return { x, y: u == null || v == null ? null : Math.hypot(u, v), u, v };
       });
-      // temperature at 2 m on the same panel, with its own scale on the right
-      const t2 = V.t2m?.values.some((y) => y != null) ? points(V.t2m) : null;
-      const t2At = new Map(t2?.map((d) => [d.x, d.y]));
       panels.push({
-        right: t2 && { title: "Temperatura 2 m", unit: "°C", color: T2M_COLOR, data: t2, at: t2At },
-        extra: t2 ? (d, b) => ` · T 2 m ${b(fmt(t2At.get(d.x), 1))} °C` : null,
         title: "Vento 10 m",
         unit: "km/h",
         kind: "line",
-        color: "#868e96", // readable on the dark theme next to the temperature line
+        color: "#868e96", // readable on the dark theme too
         data,
         dec: 0,
         arrows: true,
@@ -10028,20 +10036,6 @@
         p.snowLimit && p.ground != null && d && d.y == null && d.y2 == null ? 4 : 0;
       p.top = top;
       p.bot = bot;
-      if (p.right) {
-        // second scale, on the right: at the top the line stays below the row of the wind arrows
-        const vals = p.right.data.map((d) => d.y).filter((y) => y != null);
-        const a = Math.min(...vals),
-          b = Math.max(...vals, a + 4); // at least 4 °C: a flat day must not look like a swing
-        // whole degrees only (2.5 °C steps would be rounded: "13" at 12.5)
-        const rstep = [1, 2, 5, 10].find((k) => (b - a) / k <= 5) || 20;
-        const rticks = [];
-        for (let t = Math.ceil(a / rstep) * rstep; t <= b; t += rstep) rticks.push(t);
-        const rlo = Math.min(a, rticks[0]) - (b - a) * 0.05,
-          rhi = Math.max(rticks[rticks.length - 1], rlo + ((b - rlo) * PH) / (PH - 18));
-        p.right.ticks = rticks;
-        p.right.Y = (y) => bot - ((y - rlo) / (rhi - rlo)) * PH;
-      }
       const pd = pin != null ? valueAt(p, pin) : null;
       // snowfall limit: solid where the step ending there has precipitation (p.wetAt), dashed and faint where it is dry
       // levels below the ground (no value from the model) rest on the ground band, if the terrain is known; values
@@ -10141,7 +10135,7 @@
         svg.push(
           `<text class="ch-tick ch-ytick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
         );
-      if (p.zero && lo < 0 && hi > 0)
+      if ((p.zero || p.zeroLine) && lo < 0 && hi > 0)
         svg.push(
           `<line class="ch-zero" x1="${L}" x2="${L + pw}" y1="${Y(0)}" y2="${Y(0)}"/>`,
         );
@@ -10250,36 +10244,6 @@
           p.pinDot =
             (p.pinDot || "") +
             `<circle class="ch-pin-dot" cx="${(X(pin) + p.pinDx(pd)).toFixed(1)}" cy="${py2.toFixed(1)}" r="4" fill="${p.snowLimit.color}"/>`;
-      }
-      if (p.right) {
-        const { Y: Yr, color, data, ticks: rticks, title, unit } = p.right;
-        svg.push(
-          `<text class="ch-title" x="${L + pw}" y="${top - 20}" text-anchor="end" style="fill:${color}">${title}<tspan class="ch-note" dx="4">(${unit})</tspan></text>`,
-        );
-        for (const t of rticks)
-          svg.push(
-            `<text class="ch-tick ch-ytick" x="${L + pw + 5}" y="${(Yr(t) + 3.5).toFixed(1)}" style="fill:${color}">${tickText(t)}</text>`,
-          );
-        // 0 °C, when the temperature crosses it
-        if (data.some((d) => d.y != null && d.y < 0) && data.some((d) => d.y > 0))
-          svg.push(
-            `<line x1="${L}" x2="${L + pw}" y1="${Yr(0).toFixed(1)}" y2="${Yr(0).toFixed(1)}" stroke="${color}" stroke-opacity="0.55" stroke-width="1" stroke-dasharray="2 3"/>`,
-          );
-        let path = "",
-          pen = false;
-        for (const d of data) {
-          if (d.y != null)
-            path += `${pen ? "L" : "M"}${X(d.x).toFixed(1)},${Yr(d.y).toFixed(1)}`;
-          pen = d.y != null;
-        }
-        svg.push(
-          `<path d="${path}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`,
-        );
-        const y = pin != null ? p.right.at.get(pin) : null;
-        if (y != null)
-          p.pinDot =
-            (p.pinDot || "") +
-            `<circle class="ch-pin-dot" cx="${X(pin).toFixed(1)}" cy="${Yr(y).toFixed(1)}" r="4" fill="${color}"/>`;
       }
       if (p.arrows) {
         // arrows pointing where the wind goes, one every ~22 px
@@ -10451,12 +10415,8 @@
         .map((p) => {
           const d = p.kind === "line" ? valueAt(p, chartPin) : null;
           const y = d && p.pinY ? p.pinY(d.y, false) : null,
-            y2 = d && p.snowLimit ? p.pinY(d.y2, true) : null,
-            yr = p.right?.at.get(chartPin);
+            y2 = d && p.snowLimit ? p.pinY(d.y2, true) : null;
           return (
-            (yr != null
-              ? `<circle class="ch-pin-dot" cx="${X(chartPin).toFixed(1)}" cy="${p.right.Y(yr).toFixed(1)}" r="4" fill="${p.right.color}"/>`
-              : "") +
             (y != null
               ? `<circle class="ch-pin-dot" cx="${(X(chartPin) - p.pinDx(d)).toFixed(1)}" cy="${y.toFixed(1)}" r="4" fill="${p.color}"/>`
               : "") +
