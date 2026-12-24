@@ -3,6 +3,12 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.5.0
+
+- Meteogramma: nuovo riquadro con la temperatura a 2 m, sotto lo zero termico, per tutti i modelli che la forniscono e per la mediana. È quella del punto della mappa, quindi vale per la quota del suolo del modello.
+- Meteogramma: la linea del vento è più chiara e si legge meglio.
+- Radiosondaggio: quando la temperatura attraversa più volte gli 0 °C, per esempio con un'inversione, lo zero termico ora è quello più alto. Prima era il primo incontrato salendo.
+
 ## v1.4.1
 
 - Meteogramma: nei modelli ad alta risoluzione lo zero termico ora è quello del punto scelto, come la quota neve. Prima veniva da un punto vicino, a volte su un versante molto più alto, e poteva risultare "sotto il suolo" anche con la quota neve ben sopra il terreno.
