@@ -7036,7 +7036,7 @@
   shareUi.close.addEventListener("click", closeShare);
 
   // ---------- meteogram of a place: the chosen model's fields over time. Always the same
-  // five (precipitation, T850, 2 m temperature, freezing level, 10 m wind), those the model does not have are skipped.
+  // five (precipitation, T850, freezing level, 2 m temperature, 10 m wind), those the model does not have are skipped.
   // One panel per field (never two scales on the same chart), same time axis; precipitation as bars per interval,
   // the others as lines; local time on the axis, the time shown on the map dashed, values read on hover.
   const chartUi = {
@@ -9700,20 +9700,6 @@
         grid: 1, // a line every degree, or every 2, 4... with wide ranges
         tip: () => "T 850 hPa",
       });
-    // temperature at 2 m in the map cell. The scale does not have to reach 0 °C (summer), the line at 0 is drawn when
-    // it is in range
-    if (V.t2m?.values.some((y) => y != null))
-      panels.push({
-        title: "Temperatura 2 m",
-        unit: "°C",
-        kind: "line",
-        color: T2M_COLOR,
-        data: points(V.t2m),
-        dec: 1,
-        zeroLine: true,
-        grid: 1,
-        tip: () => "T 2 m",
-      });
     // freezing level and snowfall limit (ICON models), one panel with one height scale: the snowfall limit is a dashed
     // violet line (the colour of snow in the bars), solid where the model gives precipitation in the step that ends
     // there, faint where it is dry (the model gives a snowfall limit even with clear skies). The model gives no value
@@ -9849,6 +9835,20 @@
                 : "non disponibile",
       });
     }
+    // temperature at 2 m in the map cell. The scale does not have to reach 0 °C (summer), the line at 0 is drawn when
+    // it is in range
+    if (V.t2m?.values.some((y) => y != null))
+      panels.push({
+        title: "Temperatura 2 m",
+        unit: "°C",
+        kind: "line",
+        color: T2M_COLOR,
+        data: points(V.t2m),
+        dec: 1,
+        zeroLine: true,
+        grid: 1,
+        tip: () => "T 2 m",
+      });
     if (V.u10 && V.v10) {
       const data = V.u10.steps.map((x, i) => {
         const u = V.u10.values[i],
