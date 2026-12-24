@@ -9268,18 +9268,16 @@
   // (red) and dew point (green), dry adiabats, zero degrees highlighted, wind on the right with barbs
   const DEW_GREEN = "#40c057";
   const TEMP_RED = "#ff6b6b";
-  /** Indices from the profile: freezing level (first time the temperature drops below 0 going up) and cloud base by
-   *  lifting (LCL) of the surface parcel (Espy's formula, ~125 m per degree of T - Td spread). */
+  /** Indices from the profile: freezing level (the highest point where the temperature drops below 0 going up: with an
+   *  inversion it can cross 0 several times) and cloud base by lifting (LCL) of the surface parcel (Espy's formula,
+   *  ~125 m per degree of T - Td spread). */
   function soundingIndices(levels) {
     const lv = levels.filter((l) => l[1] != null && l[2] != null);
     let zero = null;
     for (let i = 1; i < lv.length; i++) {
       const [, za, ta] = lv[i - 1],
         [, zb, tb] = lv[i];
-      if (ta >= 0 && tb < 0) {
-        zero = za + ((zb - za) * ta) / (ta - tb || 1);
-        break;
-      }
+      if (ta >= 0 && tb < 0) zero = za + ((zb - za) * ta) / (ta - tb); // no break: the last crossing is the highest
     }
     if (zero == null && lv[0]?.[2] < 0) zero = lv[0][1]; // already below zero at the surface
     const g = levels[0];
