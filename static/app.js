@@ -7036,8 +7036,8 @@
   shareUi.close.addEventListener("click", closeShare);
 
   // ---------- meteogram of a place: the chosen model's fields over time. Always the same
-  // four (precipitation, T850, freezing level, 10 m wind), those the model does not have are skipped. One panel per
-  // field (never two scales on the same chart), same time axis; precipitation as bars per interval,
+  // five (precipitation, T850, freezing level, 2 m temperature, 10 m wind), those the model does not have are skipped.
+  // One panel per field (never two scales on the same chart), same time axis; precipitation as bars per interval,
   // the others as lines; local time on the axis, the time shown on the map dashed, values read on hover.
   const chartUi = {
     dialog: $("chart-dialog"),
@@ -7073,6 +7073,7 @@
   const CHART_AXIS = 40; // space for the axis numbers inside the SVG, left of the chart
   const CLIM_RED = "#ef4444"; // climatology in the spaghetti
   const SNOW_BAR = "#a78bfa"; // snow part of the precipitation bars in the meteograms
+  const T2M_COLOR = "#f03e3e"; // 2 m temperature: red, apart from the orange of the 850 hPa one
   const OFFICIAL = "#22c55e"; // green of the official (operational) run in the spaghetti
   const CHART_MAX_PH = 280; // maximum height of a panel on screen: beyond that the curves stretch without saying more
   const CHART_R = 30; // inside the SVG, on the right: the precipitation accumulation scale and the last time on the axis
@@ -9266,18 +9267,16 @@
   // (red) and dew point (green), dry adiabats, zero degrees highlighted, wind on the right with barbs
   const DEW_GREEN = "#40c057";
   const TEMP_RED = "#ff6b6b";
-  /** Indices from the profile: freezing level (first time the temperature drops below 0 going up) and cloud base by
-   *  lifting (LCL) of the surface parcel (Espy's formula, ~125 m per degree of T - Td spread). */
+  /** Indices from the profile: freezing level (the highest point where the temperature drops below 0 going up: with an
+   *  inversion it can cross 0 several times) and cloud base by lifting (LCL) of the surface parcel (Espy's formula,
+   *  ~125 m per degree of T - Td spread). */
   function soundingIndices(levels) {
     const lv = levels.filter((l) => l[1] != null && l[2] != null);
     let zero = null;
     for (let i = 1; i < lv.length; i++) {
       const [, za, ta] = lv[i - 1],
         [, zb, tb] = lv[i];
-      if (ta >= 0 && tb < 0) {
-        zero = za + ((zb - za) * ta) / (ta - tb || 1);
-        break;
-      }
+      if (ta >= 0 && tb < 0) zero = za + ((zb - za) * ta) / (ta - tb); // no break: the last crossing is the highest
     }
     if (zero == null && lv[0]?.[2] < 0) zero = lv[0][1]; // already below zero at the surface
     const g = levels[0];
@@ -9836,6 +9835,20 @@
                 : "non disponibile",
       });
     }
+    // temperature at 2 m in the map cell. The scale does not have to reach 0 °C (summer), the line at 0 is drawn when
+    // it is in range
+    if (V.t2m?.values.some((y) => y != null))
+      panels.push({
+        title: "Temperatura 2 m",
+        unit: "°C",
+        kind: "line",
+        color: T2M_COLOR,
+        data: points(V.t2m),
+        dec: 1,
+        zeroLine: true,
+        grid: 1,
+        tip: () => "T 2 m",
+      });
     if (V.u10 && V.v10) {
       const data = V.u10.steps.map((x, i) => {
         const u = V.u10.values[i],
@@ -9846,7 +9859,7 @@
         title: "Vento 10 m",
         unit: "km/h",
         kind: "line",
-        color: "#495057",
+        color: "#868e96", // readable on the dark theme too
         data,
         dec: 0,
         arrows: true,
@@ -10122,7 +10135,7 @@
         svg.push(
           `<text class="ch-tick ch-ytick" x="${L - 4}" y="${Y(p.ground) + 3.5}" text-anchor="end">${fmt(p.ground, 0)}</text>`,
         );
-      if (p.zero && lo < 0 && hi > 0)
+      if ((p.zero || p.zeroLine) && lo < 0 && hi > 0)
         svg.push(
           `<line class="ch-zero" x1="${L}" x2="${L + pw}" y1="${Y(0)}" y2="${Y(0)}"/>`,
         );
