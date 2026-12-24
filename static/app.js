@@ -10035,8 +10035,11 @@
         const vals = p.right.data.map((d) => d.y).filter((y) => y != null);
         const a = Math.min(...vals),
           b = Math.max(...vals, a + 4); // at least 4 °C: a flat day must not look like a swing
-        const rticks = niceTicks(a, b, 5),
-          rlo = Math.min(a, rticks[0]) - (b - a) * 0.05,
+        // whole degrees only (2.5 °C steps would be rounded: "13" at 12.5)
+        const rstep = [1, 2, 5, 10].find((k) => (b - a) / k <= 5) || 20;
+        const rticks = [];
+        for (let t = Math.ceil(a / rstep) * rstep; t <= b; t += rstep) rticks.push(t);
+        const rlo = Math.min(a, rticks[0]) - (b - a) * 0.05,
           rhi = Math.max(rticks[rticks.length - 1], rlo + ((b - rlo) * PH) / (PH - 18));
         p.right.ticks = rticks;
         p.right.Y = (y) => bot - ((y - rlo) / (rhi - rlo)) * PH;
