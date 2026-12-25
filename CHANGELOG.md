@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.5.1
+
+- Mappa: se il rilievo di un riquadro non arriva, la mappa non resta più in caricamento. In quel punto manca solo l'ombreggiatura dei monti. Prima la schermata iniziale poteva restare ferma per diversi secondi.
+
 ## v1.5.0
 
 - Meteogramma: nuovo riquadro con la temperatura a 2 m, sotto lo zero termico, per tutti i modelli che la forniscono e per la mediana. È quella del punto della mappa, quindi vale per la quota del suolo del modello.
