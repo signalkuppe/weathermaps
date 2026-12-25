@@ -11967,10 +11967,39 @@
       el.onerror = () => resolve(false);
       document.head.appendChild(el);
     });
+  // Runs in Mapbox's worker, before its own code. On iOS the pixels of a relief tile sometimes reach the worker as
+  // null (seen in Sentry; probably short of memory) and Mapbox throws "null is not an object (evaluating 'e.height')"
+  // without answering: the tile stays "loading" for good, and so does the map (loaded() false, no "idle", which the
+  // start screen and the shared image wait for). Here a missing tile becomes a flat one: no relief in that square.
+  function demWorkerGuard() {
+    const flat = (w, h) => new ImageData(w, h);
+    self.addEventListener("message", ({ data }) => {
+      if (data?.type === "loadDEMTile" && data.data && !data.data.rawImageData)
+        data.data.rawImageData = flat(514, 514); // 512 px plus the 1 px border Mapbox expects
+    });
+    const ctx = self.OffscreenCanvasRenderingContext2D?.prototype;
+    const read = ctx?.getImageData;
+    if (read)
+      ctx.getImageData = function (x, y, w, h, ...rest) {
+        return read.call(this, x, y, w, h, ...rest) || flat(w, h);
+      };
+  }
+  async function guardMapboxWorker() {
+    try {
+      const worker = await (await fetch(mapboxgl.workerUrl)).blob();
+      mapboxgl.workerUrl = URL.createObjectURL(
+        new Blob([`(${demWorkerGuard})();\n`, worker], {
+          type: "text/javascript",
+        }),
+      );
+    } catch {
+      /* Mapbox's own worker stays in use */
+    }
+  }
   const mapboxLib = Promise.race([
     loadScript(
       "https://cdnjs.cloudflare.com/ajax/libs/mapbox-gl/3.9.4/mapbox-gl.js",
-    ),
+    ).then((ok) => ok && guardMapboxWorker()),
     new Promise((resolve) => setTimeout(resolve, 8000)),
   ]);
 
