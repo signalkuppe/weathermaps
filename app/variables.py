@@ -272,8 +272,8 @@ register(
             "ecmwf": GribSelector(param="t", levtype="pl", levelist="850", short_name="t"),
             "icon-d2": GribSelector(param="t", levtype="pressure-level", levelist="850", short_name="t"),
             "icon-2i": GribSelector(param="T", levtype="isobaricInhPa", levelist="850", short_name="t"),
-            "wrf": GribSelector(param="t", levtype="isobaricInhPa", levelist="850", code=(0, 0, 0)),
-            "moloch": GribSelector(param="t", levtype="isobaricInhPa", levelist="850", code=(0, 0, 0)),
+            "wrf": GribSelector(param="T", levtype="isobaricInhPa", levelist="850", code=(0, 0, 0)),
+            "moloch": GribSelector(param="T", levtype="isobaricInhPa", levelist="850", code=(0, 0, 0)),
         },
         convert={"gfs": _k_to_c, "ecmwf": _k_to_c, "icon-d2": _k_to_c, "icon-2i": _k_to_c, "wrf": _k_to_c,
                  "moloch": _k_to_c},
@@ -310,8 +310,8 @@ T2M_SEL = {
     "ecmwf": GribSelector(param="2t", levtype="sfc", short_name="2t"),
     "icon-d2": GribSelector(param="t_2m", levtype="single-level"),
     "icon-2i": GribSelector(param="T_2M", levtype="heightAboveGround", levelist="2"),
-    "wrf": GribSelector(param="2t", levtype="heightAboveGround", levelist="2", code=(0, 0, 0)),
-    "moloch": GribSelector(param="2t", levtype="heightAboveGround", levelist="2", code=(0, 0, 0)),
+    "wrf": GribSelector(param="T_2M", levtype="heightAboveGround", levelist="2", code=(0, 0, 0)),
+    "moloch": GribSelector(param="T_2M", levtype="heightAboveGround", levelist="2", code=(0, 0, 0)),
     # same code as the ground temperature in the same file: told apart by the level
     **{m: GribSelector(param="2t", levtype="heightAboveGround", levelist="2", code=(0, 0, 0)) for m in ISAC_MODELS},
     "arome-hd": GribSelector(param="SP1", levelist="2", code=(0, 0, 0)),
@@ -323,7 +323,7 @@ TD2M_SEL = {
     "ecmwf": GribSelector(param="2d", levtype="sfc", short_name="2d"),
     "icon-d2": GribSelector(param="td_2m", levtype="single-level"),
     "icon-2i": GribSelector(param="TD_2M", levtype="heightAboveGround", levelist="2"),
-    "wrf": GribSelector(param="2d", levtype="heightAboveGround", levelist="2", code=(0, 0, 6)),
+    "wrf": GribSelector(param="TD_2M", levtype="heightAboveGround", levelist="2", code=(0, 0, 6)),
     "icon-ch2": GribSelector(param="TD_2M"),
     "icon-ch1": GribSelector(param="TD_2M"),
 }
@@ -484,7 +484,7 @@ register(
             "arome": GribSelector(param="SP1", code=(0, 1, 66), step_range_prefix="0-"),
             "arome-hd": GribSelector(param="SP2", code=(0, 1, 66), step_range_prefix="0-"),
             # MOLOCH: hourly snowfall in metres of water, summed since the start
-            "moloch": GribSelector(param="asnow", levtype="surface", levelist="0", code=(0, 1, 29),
+            "moloch": GribSelector(param="ASNOW", levtype="surface", levelist="0", code=(0, 1, 29),
                                    hourly_buckets=True),
         },
         convert={"ecmwf": _m_to_snow_cm, "icon-d2": _mm_to_snow_cm, "icon-2i": _mm_to_snow_cm,
@@ -640,6 +640,8 @@ WIND_SCALE = ColorScale(
     transparent_below=None,
     continuous=True,
 )
+# WRF and MOLOCH on MeteoHub: `param` is the folder name. Since mid-December 2026 they are the ICON-style names (T_2M,
+# U_10M, GH...) instead of the ecCodes ones (2t, 10u, gh...); precipitation kept its own ("tp", "unknown")
 WRF_LAMBERT = (11.0, 43.421665, 37.21344)  # LoV, Latin1, Latin2 of the ItaliaMeteo WRF grid
 
 
@@ -659,7 +661,7 @@ def _wind_component(comp: str, level: str) -> Variable:
             "icon-ch2": GribSelector(param="U_10M" if u else "V_10M"),
             "icon-ch1": GribSelector(param="U_10M" if u else "V_10M"),
         }
-        wrf = ("10u", "10v", "heightAboveGround", "10")
+        wrf = ("U_10M", "V_10M", "heightAboveGround", "10")
     else:
         sel = {
             "gfs": GribSelector(var="UGRD" if u else "VGRD", level=f"{level}_mb"),
@@ -667,7 +669,7 @@ def _wind_component(comp: str, level: str) -> Variable:
             "icon-d2": GribSelector(param="u" if u else "v", levtype="pressure-level", levelist=level),
             "icon-2i": GribSelector(param="U" if u else "V", levtype="isobaricInhPa", levelist=level),
         }
-        wrf = ("u", "v", "isobaricInhPa", level)
+        wrf = ("U", "V", "isobaricInhPa", level)
     pu, pv, lt, lv = wrf
     mine = GribSelector(param=pu if u else pv, levtype=lt, levelist=lv, code=(0, 2, 2 if u else 3))
     other = GribSelector(param=pv if u else pu, levtype=lt, levelist=lv, code=(0, 2, 3 if u else 2))
@@ -704,8 +706,8 @@ register(
             "ecmwf": GribSelector(param="gh", levtype="pl", levelist="850"),
             "icon-d2": GribSelector(param="fi", levtype="pressure-level", levelist="850"),
             "icon-2i": GribSelector(param="FI", levtype="isobaricInhPa", levelist="850"),
-            "wrf": GribSelector(param="gh", levtype="isobaricInhPa", levelist="850"),
-            "moloch": GribSelector(param="gh", levtype="isobaricInhPa", levelist="850", code=(0, 3, 5)),
+            "wrf": GribSelector(param="GH", levtype="isobaricInhPa", levelist="850"),
+            "moloch": GribSelector(param="GH", levtype="isobaricInhPa", levelist="850", code=(0, 3, 5)),
         },
         convert={"gfs": _identity, "ecmwf": _identity, "icon-d2": _geopot_to_m, "icon-2i": _geopot_to_m, "wrf": _identity,
                  "moloch": _identity},
@@ -873,16 +875,56 @@ register(
             "ecmwf": GribSelector(param="r", levtype="pl", levelist="850"),
             "icon-d2": GribSelector(param="relhum", levtype="pressure-level", levelist="850"),
             "icon-2i": GribSelector(param="RELHUM", levtype="isobaricInhPa", levelist="850"),
-            "wrf": GribSelector(param="r", levtype="isobaricInhPa", levelist="850", code=(0, 1, 1)),
+            "wrf": GribSelector(param="RELHUM", levtype="isobaricInhPa", levelist="850", code=(0, 1, 1)),
             # MOLOCH: from temperature and specific humidity (see rh_from_q); the pressure is the level's
-            "moloch": GribSelector(param="t", levtype="isobaricInhPa", levelist="850", code=(0, 0, 0),
-                                   dew=GribSelector(param="qv", levtype="isobaricInhPa", levelist="850",
+            "moloch": GribSelector(param="T", levtype="isobaricInhPa", levelist="850", code=(0, 0, 0),
+                                   dew=GribSelector(param="QV", levtype="isobaricInhPa", levelist="850",
                                                     code=(0, 1, 0))),
         },
         convert={m: _rh_percent for m in ("gfs", "ecmwf", "icon-d2", "icon-2i", "wrf", "moloch")},
         combine=rh_from_q,
         extra={"pressure_hpa": 850.0},  # combined models: constant pressure, no surface field to download
         scale=RH_SCALE, decimals=0, hidden=True,
+    )
+)
+
+# Total cloud cover: transparent when clear (the map shows through), then darker and darker grey up to overcast
+CLOUD_SCALE = ColorScale(
+    thresholds=[10, 25, 40, 55, 70, 85, 95],
+    colors=["#e6ebf0", "#cfd7df", "#b5c0cb", "#98a5b3", "#7b8997", "#5f6d7b", "#465260"],
+    transparent_below=10,
+)
+
+
+def _fraction_to_percent(x):
+    return x * 100.0
+
+
+# Total cloud cover (%), all layers together. AROME HD publishes only low, medium and high clouds: the total cannot be
+# derived from them without assuming how the layers overlap, so it is left out.
+TCC_SEL = {
+    # the file also has the mean over the last hours, with the same name: grid.select takes the instantaneous one
+    "gfs": GribSelector(var="TCDC", level="entire_atmosphere", short_name="tcc"),
+    "ecmwf": GribSelector(param="tcc", levtype="sfc", short_name="tcc"),
+    "icon-d2": GribSelector(param="clct", levtype="single-level"),
+    "icon-2i": GribSelector(param="CLCT", levtype="surface", levelist="0"),
+    "wrf": GribSelector(param="CLCT", levtype="atmosphere", levelist="0", code=(0, 6, 1)),
+    "moloch": GribSelector(param="CLCT", levtype="surface", levelist="0", code=(0, 6, 1)),
+    **{m: GribSelector(param="clct", levtype="surface", levelist="0", code=(0, 6, 1)) for m in ISAC_MODELS},
+    "arome": GribSelector(param="SP1", code=(0, 6, 1)),
+    "icon-ch2": GribSelector(param="CLCT"),
+    "icon-ch1": GribSelector(param="CLCT"),
+}
+register(
+    Variable(
+        id="tcc",
+        label="Nuvolosità",
+        units="%",
+        kind="instant",
+        selectors=TCC_SEL,
+        convert={**{m: _identity for m in TCC_SEL}, "ecmwf": _fraction_to_percent},
+        scale=CLOUD_SCALE,
+        decimals=0,
     )
 )
 
@@ -902,6 +944,7 @@ for _var in REGISTRY.values():
 # ...but the AIFS gives precipitation and snow already in kg m-2 (mm), the IFS in metres
 REGISTRY["tp"].convert["aifs"] = _identity
 REGISTRY["sf"].convert["aifs"] = _mm_to_snow_cm
+REGISTRY["tcc"].convert["aifs"] = _identity  # and the cloud cover already in %, the IFS as a 0-1 fraction
 # ...and has no relative humidity: computed from temperature and specific humidity, like MOLOCH
 REGISTRY["r850"].selectors["aifs"] = GribSelector(
     param="t", levtype="pl", levelist="850", short_name="t",

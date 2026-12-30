@@ -2,8 +2,8 @@
 
 Two grids, each split into tiles of cells (`layers`):
 
-- "native": precipitation, snow, temperature at 2 m and snowfall limit (and the freezing level, high resolution) in the
-  nearest model cell, on the same grid as the map. Chart and map tooltip read the same cell and give the same number
+- "native": precipitation, snow, temperature at 2 m, cloud cover and snowfall limit (and the freezing level, high
+  resolution) in the nearest model cell, on the same grid as the map. Chart and map tooltip read the same cell and give the same number
   (in the mountains precipitation, snow and temperature change a lot within a few km, and a point of another grid
   2-3 km away easily ended up on another slope).
 - "smooth": temperature at 850 hPa, wind and (global models) freezing level, which change smoothly, on a regular grid of 0.1°
@@ -16,8 +16,8 @@ format of app/packed.py: the browser downloads only those of the place. The grid
 `point_series`, from the stored fields.
 
 Values are scaled integers (see SCALE): e.g. precipitation in tenths of mm. The fields are those of the
-meteogram: precipitation, snow, temperature at 850 hPa, freezing level and snowfall limit, wind at 10 m and
-temperature at 2 m.
+meteogram: precipitation, snow, temperature at 850 hPa, freezing level and snowfall limit, wind at 10 m,
+temperature at 2 m and total cloud cover.
 """
 from __future__ import annotations
 
@@ -31,11 +31,12 @@ from .store import Store
 # meteogram fields and the factor to store them as integers (value = integer / factor)
 # sf: snow (cm), colours the precipitation bars; snowlmt: snowfall limit (ICON models), in the freezing-level panel
 # orog: model terrain (one step), the ground band of the freezing-level panel
-SCALE = {"tp": 10, "sf": 10, "t850": 10, "hzero": 0.1, "snowlmt": 0.1, "orog": 1, "u10": 1, "v10": 1, "t2m": 10}
+SCALE = {"tp": 10, "sf": 10, "t850": 10, "hzero": 0.1, "snowlmt": 0.1, "orog": 1, "u10": 1, "v10": 1, "t2m": 10,
+         "tcc": 1}
 GRID_KEYS = ("lat0", "lon0", "dlat", "dlon", "ny", "nx")
 # in the map cell; the others on the regular grid. The snowfall limit too: in the valleys a cell a few km away gave
 # a value hundreds of metres different from the map, or none. The temperature at 2 m follows the ground height
-NATIVE = ("tp", "sf", "snowlmt", "orog", "t2m")
+NATIVE = ("tp", "sf", "snowlmt", "orog", "t2m", "tcc")
 # high resolution: the freezing level too. The nearest 0.05° cell can be up to ~3 km away, on a slope 700 m higher
 # than the place: there the freezing level was often below that cell's ground (missing), and the meteogram said
 # "sotto il suolo" next to a snowfall limit of 1180 m, with the place's ground at 836 m (Concenedo, ICON-CH1)

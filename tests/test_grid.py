@@ -278,7 +278,10 @@ def test_meteohub_header_hourly_bucket_and_instant():
 def test_meteohub_urls_and_selectors():
     run = _dt(2026, 11, 9, 0)
     assert meteohub.wrf.url(run, get("tp")).endswith("/WRF/2026110900/tp/WRF_2026110900_surface-0.grib")
-    assert meteohub.wrf.url(run, get("t850")).endswith("/WRF/2026110900/t/WRF_2026110900_isobaricInhPa-850.grib")
+    assert meteohub.wrf.url(run, get("t850")).endswith("/WRF/2026110900/T/WRF_2026110900_isobaricInhPa-850.grib")
+    assert meteohub.wrf.url(run, get("t2m")).endswith("/T_2M/WRF_2026110900_heightAboveGround-2.grib")
+    assert meteohub.moloch.url(run, get("sf")).endswith("/ASNOW/MOLOCH_AIM_2026110900_surface-0.grib")
+    assert meteohub.moloch.url(run, get("u10")).endswith("/U_10M/MOLOCH_AIM_2026110900_heightAboveGround-10.grib")
     assert not get("tp").selectors["wrf"].hourly_buckets
     assert get("tp").selectors["moloch"].hourly_buckets and get("sf").convert["moloch"](1.0) == 1000.0
 

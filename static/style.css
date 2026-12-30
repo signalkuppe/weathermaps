@@ -5135,11 +5135,12 @@ body.ens-mode .badge {
 .mm-pop-fields {
   --pad: 16px;
   padding: var(--pad);
+  padding-right: 36px; /* room for the close button: the first row has four tiles */
 }
 .mm-pop-fields > .mm-close {
   position: absolute;
   top: calc(var(--pad) - 4px);
-  right: calc(var(--pad) - 4px);
+  right: 6px;
 }
 .mm-rows {
   display: flex;

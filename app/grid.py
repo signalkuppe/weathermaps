@@ -155,6 +155,8 @@ def select(fields: list[Field], selector: GribSelector) -> Field:
         candidates = [f for f in candidates if f.short_name == selector.short_name]
     if selector.step_range_prefix:
         candidates = [f for f in candidates if f.step_range.startswith(selector.step_range_prefix)]
+    else:  # same name twice (GFS cloud cover: at the step and mean of the last hours): the value at the step
+        candidates = [f for f in candidates if "-" not in f.step_range] or candidates
     if not candidates:
         found = [(f.short_name, f.step_range) for f in fields]
         raise LookupError(f"Nessun messaggio per {selector}, trovati {found}")

@@ -2,7 +2,7 @@
 
 **App: <https://signalkuppe.github.io/weathermaps/>** (updated once an hour)
 
-Forecast maps of precipitation, temperature at 850 hPa and at 2 m, wet-bulb temperature at 2 m, snow, freezing level
+Forecast maps of precipitation, cloud cover, temperature at 850 hPa and at 2 m, wet-bulb temperature at 2 m, snow, freezing level
 and wind from the global and local models over Northern Italy. The [Mapbox](https://www.mapbox.com) basemap can be chosen in the
 settings: **Outdoors** (with pronounced relief, the default) or **Base** (Streets recoloured like a weather chart); the
 data colours sit inside the map, below borders and place names, which stay readable at any opacity. Without a Mapbox
@@ -29,17 +29,23 @@ The app's interface is in Italian; the code, comments and documentation are in E
 
 Fields available per model:
 
-| Model          | Precipitation | T 850 hPa | RH and wind 850 hPa | T and wet bulb 2 m | Snow                          | Freezing level           | Snowfall limit |
-| -------------- | ------------- | --------- | ------------------- | ------------------ | ----------------------------- | ------------------------ | -------------- |
-| GFS            | ✓             | ✓         | ✓                   | ✓                  | — (snowfall is not published) | ✓                        | —              |
-| ECMWF (all 3)  | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not in the open data) | —              |
-| ICON-2I        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              |
-| ICON-2I RUC    | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not published)        | ✓              |
-| WRF            | ✓             | ✓         | ✓                   | T only             | —                             | —                        | —              |
-| MOLOCH         | ✓             | ✓         | ✓                   | T only             | ✓                             | —                        | —              |
-| ICON-D2        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              |
-| AROME          | ✓             | —         | —                   | —                  | ✓                             | —                        | —              |
-| ICON-CH2 / CH1 | ✓             | —         | —                   | ✓                  | ✓                             | ✓                        | ✓              |
+| Model          | Precipitation | T 850 hPa | RH and wind 850 hPa | T and wet bulb 2 m | Snow                          | Freezing level           | Snowfall limit | Cloud cover |
+| -------------- | ------------- | --------- | ------------------- | ------------------ | ----------------------------- | ------------------------ | -------------- | ----------- |
+| GFS            | ✓             | ✓         | ✓                   | ✓                  | — (snowfall is not published) | ✓                        | —              | ✓           |
+| ECMWF (all 3)  | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not in the open data) | —              | ✓           |
+| ICON-2I        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              | ✓           |
+| ICON-2I RUC    | ✓             | ✓         | ✓                   | ✓                  | ✓                             | — (not published)        | ✓              | ✓           |
+| WRF            | ✓             | ✓         | ✓                   | T only             | —                             | —                        | —              | ✓           |
+| MOLOCH         | ✓             | ✓         | ✓                   | T only             | ✓                             | —                        | —              | ✓           |
+| ICON-D2        | ✓             | ✓         | ✓                   | ✓                  | ✓                             | ✓                        | ✓              | ✓           |
+| AROME          | ✓             | —         | —                   | —                  | ✓                             | —                        | —              | ✓           |
+| ICON-CH2 / CH1 | ✓             | —         | —                   | ✓                  | ✓                             | ✓                        | ✓              | ✓           |
+
+**Total cloud cover** (`tcc`, 0–100%, all layers together) is transparent below 10% and then darker and darker grey. BOLAM
+and MOLOCH ISAC have it too; the AROME 1.3 km (HD) publishes only low, medium and high clouds, and the total cannot be
+derived from them without assuming how they overlap. The IFS gives a 0–1 fraction, the AIFS and all the others a
+percentage; the GFS file also has the mean of the last hours under the same name, and the value at the step is taken.
+In the meteogram it is a panel of its own, above the wind, on a fixed 0–100% scale.
 
 **Relative humidity and wind at 850 hPa** (about 1500 m) are a combined entry, "UR e vento 850": humidity in colour
 (from brown when dry to dark blue when saturated, a stop every 10% plus 95%) with the wind arrows on top. The AIFS and MOLOCH publish only the specific
