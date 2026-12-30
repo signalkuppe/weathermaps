@@ -3,6 +3,11 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.7.0
+
+- Condividi: nuovo interruttore **Tabella valori**, che aggiunge all'immagine una piccola tabella con i valori delle località preferite, in basso a destra. È spento finché non lo accendi, poi la scelta resta memorizzata sul dispositivo.
+- Impostazioni: nuova voce **Classifica nei pallini**. Se la spegni, i pallini delle località restano colorati ma senza il numero, sulla mappa, nell'elenco e nell'immagine condivisa.
+
 ## v1.6.0
 
 - Nuova mappa **Nuvolosità**, nel menu Grandezza sotto Precipitazioni: la copertura del cielo in percentuale, trasparente dove è sereno e sempre più grigia verso il coperto. C'è per tutti i modelli, mediana compresa, tranne AROME 1,3 km che non pubblica il totale.

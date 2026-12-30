@@ -59,6 +59,7 @@
     play: $("play"),
     opacity: $("opacity"),
     crisp: $("crisp"),
+    ranking: $("ranking"),
     valid: $("valid"),
     range: $("range"),
     status: $("status"),
@@ -206,8 +207,10 @@
     crisp: false,
     iso: true,
     snow: true, // snow hatching on the precipitation maps
+    ranking: true, // ranking number in the place circles (map and list)
     hours: 3,
     base: "topo",
+    shareTable: false, // table with the places' values in the shared image
     borders: "regions",
     bordersOpacity: 1,
     extra: "none",
@@ -1545,11 +1548,13 @@
       if (typeof d.crisp === "boolean") state.crisp = d.crisp;
       if (typeof d.iso === "boolean") state.iso = d.iso;
       if (typeof d.snow === "boolean") state.snow = d.snow;
+      if (typeof d.ranking === "boolean") state.ranking = d.ranking;
       if (current && BORDER_NAMES[d.borders]) state.borders = d.borders;
       if (["radar", "sat", "vis", "snd", "ens"].includes(d.extra))
         state.extra =
           d.extra === "sat" && d.satProduct === "vis" ? "vis" : d.extra; // visible was once a channel of "sat"
       else if (d.radar === true) state.extra = "radar"; // setting saved by the first version of the radar
+      if (typeof d.shareTable === "boolean") state.shareTable = d.shareTable;
       if (current && Number.isFinite(d.bordersOpacity))
         state.bordersOpacity = Math.min(1, Math.max(0.1, d.bordersOpacity));
     } catch {
@@ -1572,9 +1577,11 @@
           crisp: state.crisp,
           iso: state.iso,
           snow: state.snow,
+          ranking: state.ranking,
           borders: state.borders,
           bordersOpacity: state.bordersOpacity,
           extra: state.extra,
+          shareTable: state.shareTable,
         }),
       );
     } catch {
@@ -5457,7 +5464,7 @@
         const pv = pointRows[i].querySelector(".pt-v");
         if (pv) pv.textContent = "";
         const n = pointRows[i].querySelector(".pt-num");
-        n.textContent = String(i + 1);
+        n.textContent = state.ranking ? String(i + 1) : "";
         n.style.background = "";
         n.classList.remove("pt-dark");
         pointMarkers[i].setZIndexOffset(0);
@@ -5515,7 +5522,8 @@
     order.forEach((i, pos) => {
       if (shown[i] == null || flat) rank = null;
       else if (pos === 0 || shown[i] !== shown[order[pos - 1]]) rank = pos + 1;
-      const label = rank == null ? "" : String(rank);
+      // switched off in Settings: empty circles, the list stays sorted by value
+      const label = rank == null || !state.ranking ? "" : String(rank);
       pointRows[i].querySelector(".pt-num").textContent = label;
       const el = pointMarkers[i].getElement();
       if (el) el.querySelector(".pt-num").textContent = label;
@@ -5801,9 +5809,17 @@
     ratio: $("share-ratio"),
     points: $("share-points"),
     pointsRow: $("share-points-row"),
+    table: $("share-table"),
+    tableRow: $("share-table-row"),
   };
   // places in the image: decided in the share dialog (the choice stays for the next openings)
   shareUi.points.addEventListener("change", () => scheduleRender());
+  // table with the places' values: off until chosen, then remembered on the device
+  shareUi.table.addEventListener("change", () => {
+    state.shareTable = shareUi.table.checked;
+    saveSettings();
+    scheduleRender();
+  });
   let shareFile = null;
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -6307,6 +6323,121 @@
     drawDecor(ctx, OW, OH, texts);
   }
 
+  /** Rows of the places table: the places shown in the list (open folder or top level) that have a value, in ranking
+   *  order, with the circle they have on the map. None with an extra layer, on the synoptic chart or for one point. */
+  function tableRows() {
+    if (state.extra !== "none" || synoptic() || crop.pinLL || !current) return [];
+    const color = colorizer(variable().scale);
+    const rows = [];
+    for (const i of pointOrder) {
+      const p = places[i];
+      const v = p ? valueAt(current, p.lat, p.lon) : null;
+      if (v == null) continue;
+      const c = color(v);
+      rows.push({
+        num: pointMarkers[i]?.getElement()?.querySelector(".pt-num").textContent || "",
+        name: p.name,
+        val: `${v.toFixed(variable().decimals)} ${current.units}`,
+        bg: c ? `rgb(${c.join(",")})` : "#fff",
+        fg: c && c[0] * 0.299 + c[1] * 0.587 + c[2] * 0.114 < 140 ? "#fff" : "#1d2330",
+      });
+    }
+    return rows;
+  }
+
+  /** Text with tabular figures (every digit as wide as the widest), which the canvas has no setting for: returns its
+   *  width and, with `right`, draws it ending there. */
+  function tabular(ctx, text, right, y) {
+    const cell = Math.max(...[..."0123456789"].map((d) => ctx.measureText(d).width));
+    const parts = text.match(/\d|\D+/g) || []; // digits one by one, the rest (sign, point, unit) as it is
+    const widths = parts.map((c) => (/\d/.test(c) ? cell : ctx.measureText(c).width));
+    const total = widths.reduce((a, b) => a + b, 0);
+    if (right != null) {
+      ctx.textAlign = "center";
+      let x = right - total;
+      parts.forEach((c, i) => {
+        ctx.fillText(c, x + widths[i] / 2, y);
+        x += widths[i];
+      });
+    }
+    return total;
+  }
+
+  /** Table with name and value of the places, bottom right over the map, between `top` and `bottom` (image px).
+   *  Many places: a second column if it fits, then "e altre N". `z`: text scale. */
+  function drawTable(ctx, OW, top, bottom, margin, z) {
+    if (!shareUi.table.checked) return;
+    const all = tableRows();
+    if (!all.length) return;
+    const RH = 22 * z,
+      PAD = 7 * z,
+      R = 8 * z,
+      GAP = 12 * z, // between name and value
+      COL = 18 * z, // between the columns
+      DOT = 2 * R + 6 * z; // circle and space before the name
+    const nameFont = `500 ${16 * z}px ${FONT}`,
+      valFont = `700 ${16 * z}px ${FONT}`;
+    // at most 60% of the map's height, so the map stays readable
+    const perCol = Math.max(1, Math.floor(((bottom - top) * 0.6 - 2 * PAD) / RH));
+    ctx.font = nameFont;
+    const cut = (t) => {
+      const max = 195 * z;
+      if (ctx.measureText(t).width <= max) return t;
+      const ch = [...t];
+      while (ch.length && ctx.measureText(`${ch.join("")}…`).width > max) ch.pop();
+      return `${ch.join("").trimEnd()}…`;
+    };
+    const names = all.map((r) => cut(r.name));
+    const nameW = Math.max(...names.map((t) => ctx.measureText(t).width));
+    ctx.font = valFont;
+    const valW = Math.max(...all.map((r) => tabular(ctx, r.val)));
+    const colW = DOT + nameW + GAP + valW;
+    const cols =
+      all.length > perCol && 2 * colW + COL + 2 * PAD <= OW * 0.75 ? 2 : 1;
+    const room = perCol * cols;
+    const n = all.length > room ? room - 1 : all.length; // the last cell says how many are missing
+    const lines = Math.ceil(Math.min(all.length, room) / cols);
+    const w = cols * colW + (cols - 1) * COL + 2 * PAD,
+      h = lines * RH + 2 * PAD;
+    const x0 = OW - margin - w,
+      y0 = bottom - margin - h;
+    ctx.fillStyle = "#ffffff"; // opaque: the map's circles and values must not show through the rows
+    roundRect(ctx, x0, y0, w, h, 8 * z);
+    ctx.fill();
+    ctx.textBaseline = "middle";
+    for (let i = 0; i < Math.min(all.length, room); i++) {
+      const x = x0 + PAD + Math.floor(i / lines) * (colW + COL),
+        y = y0 + PAD + (i % lines) * RH + RH / 2;
+      const nx = x + DOT;
+      ctx.textAlign = "left";
+      if (i >= n) {
+        ctx.font = nameFont;
+        ctx.fillStyle = "#5d6677";
+        ctx.fillText(`e altre ${all.length - n}`, nx, y + 1);
+        break;
+      }
+      const r = all[i];
+      ctx.beginPath();
+      ctx.arc(x + R, y, R, 0, Math.PI * 2);
+      ctx.fillStyle = r.bg;
+      ctx.fill();
+      ctx.lineWidth = 1.2 * z;
+      ctx.strokeStyle = "#1d2330";
+      ctx.stroke();
+      ctx.font = nameFont;
+      ctx.fillStyle = "#1d2330";
+      ctx.fillText(names[i], nx, y + 1);
+      ctx.font = valFont;
+      tabular(ctx, r.val, x + colW, y + 1);
+      ctx.font = `700 ${10 * z}px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillStyle = r.fg;
+      ctx.fillText(r.num, x + R, y + 1);
+    }
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+  }
+
   /** Header (model, run, field, time), legend and credits over the image: in the final image and, over the live map,
    *  in the share frame's preview. */
   function drawDecor(ctx, OW, OH, texts) {
@@ -6413,6 +6544,7 @@
     ctx.font = `400 13px ${FONT}`;
     ctx.fillStyle = "#5d6677";
     ctx.fillText(texts.attr, 24, OH - 12, OW - 48);
+    drawTable(ctx, OW, 118, OH - BAND, 24, 1); // under the header (24 + 94)
   }
 
   // Instagram story bands: Instagram covers ~250 px at the top (progress bar, profile) and ~250 px at the bottom
@@ -6509,6 +6641,7 @@
     wrapLines(ctx, texts.attr, OW - 2 * M)
       .slice(0, 2)
       .forEach((l, i) => ctx.fillText(l, M, ly + 130 + i * 24));
+    drawTable(ctx, OW, STORY_TOP, OH - STORY_BOTTOM, 28, 1.15);
   }
 
   // view in the modal: fixed frame in the centre (the largest that fits in the space), below it the captured map
@@ -6819,6 +6952,8 @@
     shareUi.pointsRow.hidden =
       !pointMarkers.length || !!crop.pinLL || synoptic();
     shareUi.points.checked = state.extra === "none";
+    shareUi.tableRow.hidden = !tableRows().length;
+    shareUi.table.checked = state.shareTable;
     document.body.classList.add("share-live");
     shareUi.dialog.classList.add("share-live");
     if (!shareUi.dialog.open) shareUi.dialog.show(); // not modal: the map below stays usable
@@ -11179,6 +11314,11 @@
     writeHash();
     saveSettings();
   });
+  ui.ranking.addEventListener("change", () => {
+    state.ranking = ui.ranking.checked;
+    renderPoints();
+    saveSettings();
+  });
   ui.iso.addEventListener("change", () => {
     state.iso = ui.iso.checked;
     drawContours(variable().contour_field ? currentContour : current);
@@ -12078,6 +12218,7 @@
     ui.crisp.checked = state.crisp;
     ui.iso.checked = state.iso;
     ui.snow.checked = state.snow;
+    ui.ranking.checked = state.ranking;
     setupVars();
     // initial state (index.html): "Modelli e parametri" open, the other sections closed, on every screen
     setupPoints();
