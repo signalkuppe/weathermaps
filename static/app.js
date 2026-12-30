@@ -6346,17 +6346,19 @@
     if (!shareUi.table.checked) return;
     const all = tableRows();
     if (!all.length) return;
-    const RH = 36 * z,
-      PAD = 14 * z,
-      R = 12 * z,
-      GAP = 28 * z; // between name and value, and between the columns
-    const nameFont = `500 ${22 * z}px ${FONT}`,
-      valFont = `700 ${22 * z}px ${FONT}`;
+    const RH = 27 * z,
+      PAD = 9 * z,
+      R = 10 * z,
+      GAP = 16 * z, // between name and value
+      COL = 24 * z, // between the columns
+      DOT = 2 * R + 7 * z; // circle and space before the name
+    const nameFont = `500 ${19 * z}px ${FONT}`,
+      valFont = `700 ${19 * z}px ${FONT}`;
     // at most 60% of the map's height, so the map stays readable
     const perCol = Math.max(1, Math.floor(((bottom - top) * 0.6 - 2 * PAD) / RH));
     ctx.font = nameFont;
     const cut = (t) => {
-      const max = 280 * z;
+      const max = 230 * z;
       if (ctx.measureText(t).width <= max) return t;
       const ch = [...t];
       while (ch.length && ctx.measureText(`${ch.join("")}…`).width > max) ch.pop();
@@ -6366,24 +6368,24 @@
     const nameW = Math.max(...names.map((t) => ctx.measureText(t).width));
     ctx.font = valFont;
     const valW = Math.max(...all.map((r) => ctx.measureText(r.val).width));
-    const colW = 2 * R + 12 * z + nameW + GAP + valW;
+    const colW = DOT + nameW + GAP + valW;
     const cols =
-      all.length > perCol && 2 * colW + GAP + 2 * PAD <= OW * 0.75 ? 2 : 1;
+      all.length > perCol && 2 * colW + COL + 2 * PAD <= OW * 0.75 ? 2 : 1;
     const room = perCol * cols;
     const n = all.length > room ? room - 1 : all.length; // the last cell says how many are missing
     const lines = Math.ceil(Math.min(all.length, room) / cols);
-    const w = cols * colW + (cols - 1) * GAP + 2 * PAD,
+    const w = cols * colW + (cols - 1) * COL + 2 * PAD,
       h = lines * RH + 2 * PAD;
     const x0 = margin,
       y0 = bottom - margin - h;
     ctx.fillStyle = "#ffffff"; // opaque: the map's circles and values must not show through the rows
-    roundRect(ctx, x0, y0, w, h, 14 * z);
+    roundRect(ctx, x0, y0, w, h, 10 * z);
     ctx.fill();
     ctx.textBaseline = "middle";
     for (let i = 0; i < Math.min(all.length, room); i++) {
-      const x = x0 + PAD + Math.floor(i / lines) * (colW + GAP),
+      const x = x0 + PAD + Math.floor(i / lines) * (colW + COL),
         y = y0 + PAD + (i % lines) * RH + RH / 2;
-      const nx = x + 2 * R + 12 * z;
+      const nx = x + DOT;
       ctx.textAlign = "left";
       if (i >= n) {
         ctx.font = nameFont;
@@ -6405,7 +6407,7 @@
       ctx.font = valFont;
       ctx.textAlign = "right";
       ctx.fillText(r.val, x + colW, y + 1);
-      ctx.font = `700 ${13 * z}px ${FONT}`;
+      ctx.font = `700 ${12 * z}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.fillStyle = r.fg;
       ctx.fillText(r.num, x + R, y + 1);
