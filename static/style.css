@@ -421,6 +421,13 @@ body.share-live .ens-empty {
   font-size: 12px;
   min-width: 140px;
 }
+/* the two switches always on the same row: they wrap under the formats together */
+.share-switches {
+  display: flex;
+  flex: none;
+  gap: 16px;
+  white-space: nowrap;
+}
 /* "Località" (places) switch: pill with a knob, lit in blue like the other selections */
 .share-switch {
   display: inline-flex;
