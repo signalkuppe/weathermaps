@@ -6340,7 +6340,7 @@
     return rows;
   }
 
-  /** Table with name and value of the places, bottom left over the map, between `top` and `bottom` (image px).
+  /** Table with name and value of the places, bottom right over the map, between `top` and `bottom` (image px).
    *  Many places: a second column if it fits, then "e altre N". `z`: text scale. */
   function drawTable(ctx, OW, top, bottom, margin, z) {
     if (!shareUi.table.checked) return;
@@ -6376,7 +6376,7 @@
     const lines = Math.ceil(Math.min(all.length, room) / cols);
     const w = cols * colW + (cols - 1) * COL + 2 * PAD,
       h = lines * RH + 2 * PAD;
-    const x0 = margin,
+    const x0 = OW - margin - w,
       y0 = bottom - margin - h;
     ctx.fillStyle = "#ffffff"; // opaque: the map's circles and values must not show through the rows
     roundRect(ctx, x0, y0, w, h, 10 * z);
