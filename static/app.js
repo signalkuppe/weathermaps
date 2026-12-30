@@ -6340,25 +6340,43 @@
     return rows;
   }
 
+  /** Text with tabular figures (every digit as wide as the widest), which the canvas has no setting for: returns its
+   *  width and, with `right`, draws it ending there. */
+  function tabular(ctx, text, right, y) {
+    const cell = Math.max(...[..."0123456789"].map((d) => ctx.measureText(d).width));
+    const parts = text.match(/\d|\D+/g) || []; // digits one by one, the rest (sign, point, unit) as it is
+    const widths = parts.map((c) => (/\d/.test(c) ? cell : ctx.measureText(c).width));
+    const total = widths.reduce((a, b) => a + b, 0);
+    if (right != null) {
+      ctx.textAlign = "center";
+      let x = right - total;
+      parts.forEach((c, i) => {
+        ctx.fillText(c, x + widths[i] / 2, y);
+        x += widths[i];
+      });
+    }
+    return total;
+  }
+
   /** Table with name and value of the places, bottom right over the map, between `top` and `bottom` (image px).
    *  Many places: a second column if it fits, then "e altre N". `z`: text scale. */
   function drawTable(ctx, OW, top, bottom, margin, z) {
     if (!shareUi.table.checked) return;
     const all = tableRows();
     if (!all.length) return;
-    const RH = 27 * z,
-      PAD = 9 * z,
-      R = 10 * z,
-      GAP = 16 * z, // between name and value
-      COL = 24 * z, // between the columns
-      DOT = 2 * R + 7 * z; // circle and space before the name
-    const nameFont = `500 ${19 * z}px ${FONT}`,
-      valFont = `700 ${19 * z}px ${FONT}`;
+    const RH = 22 * z,
+      PAD = 7 * z,
+      R = 8 * z,
+      GAP = 12 * z, // between name and value
+      COL = 18 * z, // between the columns
+      DOT = 2 * R + 6 * z; // circle and space before the name
+    const nameFont = `500 ${16 * z}px ${FONT}`,
+      valFont = `700 ${16 * z}px ${FONT}`;
     // at most 60% of the map's height, so the map stays readable
     const perCol = Math.max(1, Math.floor(((bottom - top) * 0.6 - 2 * PAD) / RH));
     ctx.font = nameFont;
     const cut = (t) => {
-      const max = 230 * z;
+      const max = 195 * z;
       if (ctx.measureText(t).width <= max) return t;
       const ch = [...t];
       while (ch.length && ctx.measureText(`${ch.join("")}…`).width > max) ch.pop();
@@ -6367,7 +6385,7 @@
     const names = all.map((r) => cut(r.name));
     const nameW = Math.max(...names.map((t) => ctx.measureText(t).width));
     ctx.font = valFont;
-    const valW = Math.max(...all.map((r) => ctx.measureText(r.val).width));
+    const valW = Math.max(...all.map((r) => tabular(ctx, r.val)));
     const colW = DOT + nameW + GAP + valW;
     const cols =
       all.length > perCol && 2 * colW + COL + 2 * PAD <= OW * 0.75 ? 2 : 1;
@@ -6379,7 +6397,7 @@
     const x0 = OW - margin - w,
       y0 = bottom - margin - h;
     ctx.fillStyle = "#ffffff"; // opaque: the map's circles and values must not show through the rows
-    roundRect(ctx, x0, y0, w, h, 10 * z);
+    roundRect(ctx, x0, y0, w, h, 8 * z);
     ctx.fill();
     ctx.textBaseline = "middle";
     for (let i = 0; i < Math.min(all.length, room); i++) {
@@ -6398,16 +6416,15 @@
       ctx.arc(x + R, y, R, 0, Math.PI * 2);
       ctx.fillStyle = r.bg;
       ctx.fill();
-      ctx.lineWidth = 1.5 * z;
+      ctx.lineWidth = 1.2 * z;
       ctx.strokeStyle = "#1d2330";
       ctx.stroke();
       ctx.font = nameFont;
       ctx.fillStyle = "#1d2330";
       ctx.fillText(names[i], nx, y + 1);
       ctx.font = valFont;
-      ctx.textAlign = "right";
-      ctx.fillText(r.val, x + colW, y + 1);
-      ctx.font = `700 ${12 * z}px ${FONT}`;
+      tabular(ctx, r.val, x + colW, y + 1);
+      ctx.font = `700 ${10 * z}px ${FONT}`;
       ctx.textAlign = "center";
       ctx.fillStyle = r.fg;
       ctx.fillText(r.num, x + R, y + 1);
