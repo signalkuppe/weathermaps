@@ -1790,7 +1790,7 @@
   // sections of the field menu, in order. Here and not in meta.json: a page-only deploy reuses the published
   // meta.json. A field missing here ends up in "Altre", at the bottom
   const FIELD_SECTIONS = [
-    ["Precipitazioni", "rain", ["tp", "tp_hzero", "tp_wind700"]],
+    ["Precipitazioni e nubi", "rain", ["tp", "tp_hzero", "tp_wind700", "tcc"]],
     ["Temperatura", "temp", ["t2m", "tw2m", "t850"]],
     ["Neve e quote", "snow", ["sf", "hzero", "hwzero", "snowlmt"]],
     ["Vento", "wind", ["wind10", "wind700", "wind850", "r850_wind850"]],
@@ -7073,6 +7073,7 @@
   const CHART_AXIS = 40; // space for the axis numbers inside the SVG, left of the chart
   const CLIM_RED = "#ef4444"; // climatology in the spaghetti
   const SNOW_BAR = "#a78bfa"; // snow part of the precipitation bars in the meteograms
+  const CLOUD_COLOR = "#74869a"; // cloud cover: blue-grey, readable on both themes
   const T2M_COLOR = "#f03e3e"; // 2 m temperature: red, apart from the orange of the 850 hPa one
   const OFFICIAL = "#22c55e"; // green of the official (operational) run in the spaghetti
   const CHART_MAX_PH = 280; // maximum height of a panel on screen: beyond that the curves stretch without saying more
@@ -9688,6 +9689,19 @@
         tip: (d) => `+${d.b - d.a}h`, // only the column duration: the field is clear from the mm
       });
     }
+    // total cloud cover in the map cell: filled down to 0, on a fixed 0-100% scale (the same in every place and model)
+    if (V.tcc?.values.some((y) => y != null))
+      panels.push({
+        title: "Nuvolosità",
+        unit: "%",
+        kind: "line",
+        color: CLOUD_COLOR,
+        data: points(V.tcc),
+        dec: 0,
+        fixed: [0, 25, 50, 75, 100],
+        area: true,
+        tip: () => "Nuvolosità",
+      });
     if (V.t850)
       panels.push({
         title: "Temperatura 850 hPa",
@@ -9943,6 +9957,11 @@
     // scale of each panel (ends and axis numbers), before drawing: the width of the numbers is needed
     const tickText = (t) => fmt(t, Math.abs(t) < 10 && t % 1 ? 1 : 0);
     for (const p of panels) {
+      if (p.fixed) {
+        // same scale whatever the values (percentages); numbers on every other line
+        p.scale = { ticks: p.fixed, lo: p.fixed[0], hi: p.fixed.at(-1), every: 2 * (p.fixed[1] - p.fixed[0]) };
+        continue;
+      }
       const vals = p.data
         .flatMap((d) => [d.y, d.y2])
         .concat(p.ground != null ? [p.ground] : []) // the axis starts at the model ground
@@ -10217,6 +10236,18 @@
         else {
           let path = "",
             pen = false;
+          if (p.area) {
+            // filled down to the bottom, one shape per stretch without missing values
+            let shape = "";
+            p.data.forEach((d, j) => {
+              if (d.y == null) return;
+              const x = X(d.x).toFixed(1);
+              if (p.data[j - 1]?.y == null) shape += `M${x},${bot}`;
+              shape += `L${x},${Y(d.y).toFixed(1)}`;
+              if (p.data[j + 1]?.y == null) shape += `L${x},${bot}Z`;
+            });
+            svg.push(`<path d="${shape}" fill="${p.color}" fill-opacity="0.3" stroke="none"/>`);
+          }
           p.data.forEach((d, j) => {
             if (d.y == null) {
               pen = false;

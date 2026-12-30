@@ -886,6 +886,46 @@ register(
     )
 )
 
+# Total cloud cover: transparent when clear (the map shows through), then darker and darker grey up to overcast
+CLOUD_SCALE = ColorScale(
+    thresholds=[10, 25, 40, 55, 70, 85, 95],
+    colors=["#e6ebf0", "#cfd7df", "#b5c0cb", "#98a5b3", "#7b8997", "#5f6d7b", "#465260"],
+    transparent_below=10,
+)
+
+
+def _fraction_to_percent(x):
+    return x * 100.0
+
+
+# Total cloud cover (%), all layers together. AROME HD publishes only low, medium and high clouds: the total cannot be
+# derived from them without assuming how the layers overlap, so it is left out.
+TCC_SEL = {
+    # the file also has the mean over the last hours, with the same name: grid.select takes the instantaneous one
+    "gfs": GribSelector(var="TCDC", level="entire_atmosphere", short_name="tcc"),
+    "ecmwf": GribSelector(param="tcc", levtype="sfc", short_name="tcc"),
+    "icon-d2": GribSelector(param="clct", levtype="single-level"),
+    "icon-2i": GribSelector(param="CLCT", levtype="surface", levelist="0"),
+    "wrf": GribSelector(param="CLCT", levtype="atmosphere", levelist="0", code=(0, 6, 1)),
+    "moloch": GribSelector(param="CLCT", levtype="surface", levelist="0", code=(0, 6, 1)),
+    **{m: GribSelector(param="clct", levtype="surface", levelist="0", code=(0, 6, 1)) for m in ISAC_MODELS},
+    "arome": GribSelector(param="SP1", code=(0, 6, 1)),
+    "icon-ch2": GribSelector(param="CLCT"),
+    "icon-ch1": GribSelector(param="CLCT"),
+}
+register(
+    Variable(
+        id="tcc",
+        label="Nuvolosità",
+        units="%",
+        kind="instant",
+        selectors=TCC_SEL,
+        convert={**{m: _identity for m in TCC_SEL}, "ecmwf": _fraction_to_percent},
+        scale=CLOUD_SCALE,
+        decimals=0,
+    )
+)
+
 # menu entries for the wind: speed in colour from the two components, arrows for the direction
 # ECMWF IFS 0.1° and AIFS: same files and parameter names as the IFS 0.25°, and they have all of its fields. The
 # 0.1° without the synoptic chart: on Europe and the Atlantic the finer grid would only make the files heavier.
@@ -902,6 +942,7 @@ for _var in REGISTRY.values():
 # ...but the AIFS gives precipitation and snow already in kg m-2 (mm), the IFS in metres
 REGISTRY["tp"].convert["aifs"] = _identity
 REGISTRY["sf"].convert["aifs"] = _mm_to_snow_cm
+REGISTRY["tcc"].convert["aifs"] = _identity  # and the cloud cover already in %, the IFS as a 0-1 fraction
 # ...and has no relative humidity: computed from temperature and specific humidity, like MOLOCH
 REGISTRY["r850"].selectors["aifs"] = GribSelector(
     param="t", levtype="pl", levelist="850", short_name="t",
