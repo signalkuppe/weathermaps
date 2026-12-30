@@ -9689,19 +9689,6 @@
         tip: (d) => `+${d.b - d.a}h`, // only the column duration: the field is clear from the mm
       });
     }
-    // total cloud cover in the map cell: filled down to 0, on a fixed 0-100% scale (the same in every place and model)
-    if (V.tcc?.values.some((y) => y != null))
-      panels.push({
-        title: "Nuvolosità",
-        unit: "%",
-        kind: "line",
-        color: CLOUD_COLOR,
-        data: points(V.tcc),
-        dec: 0,
-        fixed: [0, 25, 50, 75, 100],
-        area: true,
-        tip: () => "Nuvolosità",
-      });
     if (V.t850)
       panels.push({
         title: "Temperatura 850 hPa",
@@ -9862,6 +9849,19 @@
         zeroLine: true,
         grid: 1,
         tip: () => "T 2 m",
+      });
+    // total cloud cover in the map cell: filled down to 0, on a fixed 0-100% scale (the same in every place and model)
+    if (V.tcc?.values.some((y) => y != null))
+      panels.push({
+        title: "Nuvolosità",
+        unit: "%",
+        kind: "line",
+        color: CLOUD_COLOR,
+        data: points(V.tcc),
+        dec: 0,
+        fixed: [0, 25, 50, 75, 100],
+        area: true,
+        tip: () => "Nuvolosità",
       });
     if (V.u10 && V.v10) {
       const data = V.u10.steps.map((x, i) => {

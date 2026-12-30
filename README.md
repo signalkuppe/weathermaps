@@ -45,7 +45,7 @@ Fields available per model:
 and MOLOCH ISAC have it too; the AROME 1.3 km (HD) publishes only low, medium and high clouds, and the total cannot be
 derived from them without assuming how they overlap. The IFS gives a 0–1 fraction, the AIFS and all the others a
 percentage; the GFS file also has the mean of the last hours under the same name, and the value at the step is taken.
-In the meteogram it is a panel of its own, below the precipitation, on a fixed 0–100% scale.
+In the meteogram it is a panel of its own, above the wind, on a fixed 0–100% scale.
 
 **Relative humidity and wind at 850 hPa** (about 1500 m) are a combined entry, "UR e vento 850": humidity in colour
 (from brown when dry to dark blue when saturated, a stop every 10% plus 95%) with the wind arrows on top. The AIFS and MOLOCH publish only the specific
