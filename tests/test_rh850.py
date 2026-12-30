@@ -30,7 +30,7 @@ def test_models_and_menu():
     # published as relative humidity, or computed from temperature + specific humidity
     computed = {m for m, s in r.selectors.items() if s.dew is not None}
     assert computed == {"aifs", "moloch"}
-    assert r.selectors["aifs"].dew.param == "q" and r.selectors["moloch"].dew.param == "qv"
+    assert r.selectors["aifs"].dew.param == "q" and r.selectors["moloch"].dew.param == "QV"
     assert r.extra["pressure_hpa"] == 850.0
     assert {"id": "wind850", "label": "Vento 850 hPa", "u": "u850", "v": "v850"} in VECTORS
     combo = next(c for c in COMBOS if c["id"] == "r850_wind850")
