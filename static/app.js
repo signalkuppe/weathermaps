@@ -1790,7 +1790,7 @@
   // sections of the field menu, in order. Here and not in meta.json: a page-only deploy reuses the published
   // meta.json. A field missing here ends up in "Altre", at the bottom
   const FIELD_SECTIONS = [
-    ["Precipitazioni e nubi", "rain", ["tp", "tp_hzero", "tp_wind700", "tcc"]],
+    ["Precipitazioni", "rain", ["tp", "tp_hzero", "tp_wind700", "tcc"]],
     ["Temperatura", "temp", ["t2m", "tw2m", "t850"]],
     ["Neve e quote", "snow", ["sf", "hzero", "hwzero", "snowlmt"]],
     ["Vento", "wind", ["wind10", "wind700", "wind850", "r850_wind850"]],
