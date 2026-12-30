@@ -59,6 +59,7 @@
     play: $("play"),
     opacity: $("opacity"),
     crisp: $("crisp"),
+    ranking: $("ranking"),
     valid: $("valid"),
     range: $("range"),
     status: $("status"),
@@ -206,6 +207,7 @@
     crisp: false,
     iso: true,
     snow: true, // snow hatching on the precipitation maps
+    ranking: true, // ranking number in the place circles (map and list)
     hours: 3,
     base: "topo",
     borders: "regions",
@@ -1545,6 +1547,7 @@
       if (typeof d.crisp === "boolean") state.crisp = d.crisp;
       if (typeof d.iso === "boolean") state.iso = d.iso;
       if (typeof d.snow === "boolean") state.snow = d.snow;
+      if (typeof d.ranking === "boolean") state.ranking = d.ranking;
       if (current && BORDER_NAMES[d.borders]) state.borders = d.borders;
       if (["radar", "sat", "vis", "snd", "ens"].includes(d.extra))
         state.extra =
@@ -1572,6 +1575,7 @@
           crisp: state.crisp,
           iso: state.iso,
           snow: state.snow,
+          ranking: state.ranking,
           borders: state.borders,
           bordersOpacity: state.bordersOpacity,
           extra: state.extra,
@@ -5457,7 +5461,7 @@
         const pv = pointRows[i].querySelector(".pt-v");
         if (pv) pv.textContent = "";
         const n = pointRows[i].querySelector(".pt-num");
-        n.textContent = String(i + 1);
+        n.textContent = state.ranking ? String(i + 1) : "";
         n.style.background = "";
         n.classList.remove("pt-dark");
         pointMarkers[i].setZIndexOffset(0);
@@ -5515,7 +5519,8 @@
     order.forEach((i, pos) => {
       if (shown[i] == null || flat) rank = null;
       else if (pos === 0 || shown[i] !== shown[order[pos - 1]]) rank = pos + 1;
-      const label = rank == null ? "" : String(rank);
+      // switched off in Settings: empty circles, the list stays sorted by value
+      const label = rank == null || !state.ranking ? "" : String(rank);
       pointRows[i].querySelector(".pt-num").textContent = label;
       const el = pointMarkers[i].getElement();
       if (el) el.querySelector(".pt-num").textContent = label;
@@ -11148,6 +11153,11 @@
     writeHash();
     saveSettings();
   });
+  ui.ranking.addEventListener("change", () => {
+    state.ranking = ui.ranking.checked;
+    renderPoints();
+    saveSettings();
+  });
   ui.iso.addEventListener("change", () => {
     state.iso = ui.iso.checked;
     drawContours(variable().contour_field ? currentContour : current);
@@ -12047,6 +12057,7 @@
     ui.crisp.checked = state.crisp;
     ui.iso.checked = state.iso;
     ui.snow.checked = state.snow;
+    ui.ranking.checked = state.ranking;
     setupVars();
     // initial state (index.html): "Modelli e parametri" open, the other sections closed, on every screen
     setupPoints();
