@@ -3,6 +3,10 @@
 <!-- One "## vX.Y.Z" section per tag, newest first, in Italian (it is shown in the app, in Info e crediti, and used
      as the GitHub release notes by .github/workflows/release.yml). Only what users notice, in plain words. -->
 
+## v1.7.1
+
+- Condividi ricorda le ultime scelte: il formato dell'immagine e gli interruttori Località e Tabella valori restano come li hai lasciati, anche dopo aver chiuso l'app. Con radar, satellite e gli altri livelli extra l'interruttore Località ha una scelta sua, che parte da spento come prima.
+
 ## v1.7.0
 
 - Condividi: nuovo interruttore **Tabella valori**, che aggiunge all'immagine una piccola tabella con i valori delle località preferite, in basso a destra. È spento finché non lo accendi, poi la scelta resta memorizzata sul dispositivo.

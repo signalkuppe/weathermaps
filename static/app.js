@@ -210,7 +210,11 @@
     ranking: true, // ranking number in the place circles (map and list)
     hours: 3,
     base: "topo",
+    // choices of the share dialog, remembered on the device
     shareTable: false, // table with the places' values in the shared image
+    shareRatio: "full", // see SHARE_FORMATS
+    sharePoints: true, // places in the image, on the model maps
+    sharePointsExtra: false, // the same over radar and the other extra layers, where they only have the name
     borders: "regions",
     bordersOpacity: 1,
     extra: "none",
@@ -1554,7 +1558,9 @@
         state.extra =
           d.extra === "sat" && d.satProduct === "vis" ? "vis" : d.extra; // visible was once a channel of "sat"
       else if (d.radar === true) state.extra = "radar"; // setting saved by the first version of the radar
-      if (typeof d.shareTable === "boolean") state.shareTable = d.shareTable;
+      for (const k of ["shareTable", "sharePoints", "sharePointsExtra"])
+        if (typeof d[k] === "boolean") state[k] = d[k];
+      if (typeof d.shareRatio === "string") state.shareRatio = d.shareRatio;
       if (current && Number.isFinite(d.bordersOpacity))
         state.bordersOpacity = Math.min(1, Math.max(0.1, d.bordersOpacity));
     } catch {
@@ -1582,6 +1588,9 @@
           bordersOpacity: state.bordersOpacity,
           extra: state.extra,
           shareTable: state.shareTable,
+          shareRatio: state.shareRatio,
+          sharePoints: state.sharePoints,
+          sharePointsExtra: state.sharePointsExtra,
         }),
       );
     } catch {
@@ -5813,7 +5822,12 @@
     tableRow: $("share-table-row"),
   };
   // places in the image: decided in the share dialog (the choice stays for the next openings)
-  shareUi.points.addEventListener("change", () => scheduleRender());
+  const sharePointsKey = () => (state.extra === "none" ? "sharePoints" : "sharePointsExtra");
+  shareUi.points.addEventListener("change", () => {
+    state[sharePointsKey()] = shareUi.points.checked;
+    saveSettings();
+    scheduleRender();
+  });
   // table with the places' values: off until chosen, then remembered on the device
   shareUi.table.addEventListener("change", () => {
     state.shareTable = shareUi.table.checked;
@@ -6165,7 +6179,8 @@
         }
         b.setAttribute("aria-pressed", String(k === crop.ratio));
         b.addEventListener("click", () => {
-          crop.chosenRatio = k; // kept for the next openings
+          state.shareRatio = k; // kept for the next openings
+          saveSettings();
           setRatio(k);
         });
         return b;
@@ -6947,11 +6962,11 @@
     isoWeights();
     crop.texts = shareTexts();
     // proportions: the last chosen, otherwise "Full" (all the space available, on phones and desktop)
-    crop.ratio = crop.chosenRatio || "full";
+    crop.ratio = SHARE_FORMATS.includes(state.shareRatio) ? state.shareRatio : "full";
     [outCanvas.width, outCanvas.height] = dims(crop.ratio);
     shareUi.pointsRow.hidden =
       !pointMarkers.length || !!crop.pinLL || synoptic();
-    shareUi.points.checked = state.extra === "none";
+    shareUi.points.checked = state[sharePointsKey()];
     shareUi.tableRow.hidden = !tableRows().length;
     shareUi.table.checked = state.shareTable;
     document.body.classList.add("share-live");
